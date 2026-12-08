@@ -1,0 +1,86 @@
+// App/MacLeChatApp.swift
+
+import Defaults
+import SwiftUI
+import SwiftData
+import AppKit
+
+@main
+struct MacLeChatApp: App {
+    @State private var chatViewModel: ChatViewModel
+    @State private var messageViewModel: MessageViewModel
+    @State private var codeHighlighter: CodeHighlighter
+
+    var sharedModelContainer: ModelContainer = {
+        let schema = Schema([Chat.self, Message.self])
+        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        
+        do {
+            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+        } catch {
+            fatalError("Could not create ModelContainer: \(error)")
+        }
+    }()
+    
+    init() {
+        let modelContext = sharedModelContainer.mainContext
+
+        let chatViewModel = ChatViewModel(modelContext: modelContext)
+        self._chatViewModel = State(initialValue: chatViewModel)
+        
+        let messageViewModel = MessageViewModel(modelContext: modelContext)
+        self._messageViewModel = State(initialValue: messageViewModel)
+
+        let codeHighlighter = CodeHighlighter(colorScheme: .light, fontSize: Defaults[.fontSize], enabled: Defaults[.codeHighlightingEnabled])
+        _codeHighlighter = State(initialValue: codeHighlighter)
+
+        UserDefaults.standard.set(true, forKey: "NSAutomaticSpellingCorrectionEnabled")
+        UserDefaults.standard.set(true, forKey: "NSContinuousSpellCheckingEnabled")
+        UserDefaults.standard.set(true, forKey: "NSGrammarCheckingEnabled")
+
+        chatViewModel.create(model: Defaults[.defaultModel])
+        
+        guard let activeChat = chatViewModel.selectedChats.first else { return }
+        chatViewModel.activeChat = activeChat
+        messageViewModel.load(of: activeChat)
+    }
+    
+    var body: some Scene {
+        WindowGroup {
+            AppView()
+                .environment(chatViewModel)
+                .environment(messageViewModel)
+                .environment(codeHighlighter)
+        }
+        .modelContainer(sharedModelContainer)
+        .keyboardShortcut(KeyboardShortcut("n", modifiers: [.command, .shift]))
+        .commands {
+            CommandGroup(replacing: .textEditing) {
+                if chatViewModel.selectedChats.count > 0 {
+                    SidebarContextMenu(chatViewModel: chatViewModel)
+                }
+            }
+            
+            CommandGroup(after: .textEditing) {
+                Divider()
+                Button("Augmenter la taille du texte", action: increaseFontSize)
+                    .keyboardShortcut("+", modifiers: [.command], localization: .custom)
+
+                Button("Réduire la taille du texte", action: decreaseFontSize)
+                    .keyboardShortcut("-", modifiers: [.command], localization: .custom)
+            }
+        }
+        
+        Settings {
+            SettingsView()
+        }
+    }
+
+    func increaseFontSize() {
+        Defaults[.fontSize] += 1
+    }
+
+    func decreaseFontSize() {
+        Defaults[.fontSize] = max(Defaults[.fontSize] - 1, 8)
+    }
+}

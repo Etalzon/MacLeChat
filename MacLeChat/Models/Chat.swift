@@ -1,0 +1,76 @@
+// Models/Chat.swift
+
+import Defaults
+import Foundation
+import SwiftData
+
+@Model
+final class Chat: Identifiable {
+    @Attribute(.unique) var id: UUID = UUID()
+    
+    var name: String
+    var model: String
+    var host: String?
+    var systemPrompt: String?
+    var personaID: String?
+    var temperature: Double?
+    var topP: Double?
+    var topK: Int?
+    var folderName: String?
+    var numCtx: Int?
+    var repeatPenalty: Double?
+    
+    var isWebSearchEnabled: Bool = true
+    var isVerboseModeEnabled: Bool = false
+    
+    var createdAt: Date = Date.now
+    var modifiedAt: Date = Date.now
+    
+    @Relationship(deleteRule: .cascade)
+    var messages: [Message] = []
+    
+    init(model: String) {
+        self.name = Defaults[.defaultChatName]
+        self.model = model
+        self.host = Defaults[.defaultHost]
+        self.systemPrompt = nil
+        self.personaID = Defaults[.defaultPersonaID]
+        self.temperature = Defaults[.defaultTemperature]
+        self.topP = Defaults[.defaultTopP]
+        self.topK = Defaults[.defaultTopK]
+        self.numCtx = 4096
+        self.repeatPenalty = 1.1
+        self.isWebSearchEnabled = Defaults[.webSearchEnabled]
+    }
+
+    func synchronizeVerboseMode() {
+        isVerboseModeEnabled = systemPrompt?
+            .components(separatedBy: .newlines)
+            .contains(where: { $0.trimmingCharacters(in: .whitespaces) == Self.verboseModeDirective }) ?? false
+    }
+
+    func setVerboseModeEnabled(_ enabled: Bool) {
+        let currentPrompt = systemPrompt ?? ""
+        let promptWithoutDirective = currentPrompt
+            .components(separatedBy: .newlines)
+            .filter { $0.trimmingCharacters(in: .whitespaces) != Self.verboseModeDirective }
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if enabled {
+            let basePrompt = promptWithoutDirective.isEmpty
+                ? Defaults[.defaultSystemPrompt]
+                : promptWithoutDirective
+            systemPrompt = "\(basePrompt)\n\(Self.verboseModeDirective)"
+        } else {
+            systemPrompt = promptWithoutDirective.isEmpty ? nil : promptWithoutDirective
+        }
+        isVerboseModeEnabled = enabled
+    }
+
+    private static let verboseModeDirective = "Développe toujours tes réponses en plusieurs paragraphes, ne t'arrête pas avant d'avoir tout expliqué."
+    
+    @Transient var firstMessage: Message? {
+        return messages.sorted { $0.createdAt < $1.createdAt }.first
+    }
+}
