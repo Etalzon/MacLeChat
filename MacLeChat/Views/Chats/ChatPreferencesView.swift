@@ -1,5 +1,6 @@
 // Chats/Subviews/ChatPreferencesView.swift
 
+import Foundation
 import SwiftUI
 import OllamaKit
 import Defaults
@@ -10,6 +11,10 @@ struct ChatPreferencesView: View {
     
     @State private var hostDraft = ""
     @State private var hostError: String?
+    
+    // ✅ NOUVEAU : Édition de description
+    @State private var editingModelDescription: String? = nil
+    @State private var descriptionDraft: String = ""
     
     var body: some View {
         if let activeChat = chatViewModel.activeChat {
@@ -43,12 +48,6 @@ struct ChatPreferencesView: View {
                             chatViewModel.isSummarizing
                                 || !(chat.host ?? Defaults[.defaultHost]).isValidURL()
                         )
-
-                        if let summaryError = chatViewModel.summaryError {
-                            Text(summaryError)
-                                .font(.caption)
-                                .foregroundStyle(.red)
-                        }
                         
                         Text("L'IA résume la conversation, puis ouvre un nouveau chat avec ce résumé en mémoire. Le compteur de tokens repart à zéro.")
                             .font(.caption)
@@ -62,26 +61,56 @@ struct ChatPreferencesView: View {
                         Text("Modèle")
                             .font(.headline)
                         
-                        Picker("Modèle sélectionné", selection: $chat.model) {
-                            if !chatViewModel.models.isEmpty {
-                                ForEach(chatViewModel.models, id: \.self) { model in
-                                    Text(modelLabel(for: model)).tag(model)
+                        HStack(spacing: 8) {
+                            Picker("Modèle sélectionné", selection: $chat.model) {
+                                if !chatViewModel.models.isEmpty {
+                                    ForEach(chatViewModel.models, id: \.self) { model in
+                                        Text("\(capabilityIcon(for: model)) \(model)")
+                                            .tag(model)
+                                    }
+                                } else {
+                                    Text("\(capabilityIcon(for: chat.model)) \(chat.model)")
+                                        .tag(chat.model)
                                 }
-                            } else {
-                                Text(modelLabel(for: chat.model)).tag(chat.model)
                             }
+                            .labelsHidden()
+                            
+                            Text(capabilityBadge(for: chat.model))
+                                .font(.caption)
+                                .fontWeight(.medium)
+                                .foregroundStyle(isVisionModel(chat.model) ? .purple : .secondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule().fill(
+                                        isVisionModel(chat.model) ? Color.purple.opacity(0.15) : Color.gray.opacity(0.15)
+                                    )
+                                )
                         }
-                        .labelsHidden()
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                         
-                        // ✅ Légende
-                        HStack(spacing: 12) {
-                            Text("💡 Vision")
-                            Text("🧾 Texte")
+                        // ✅ NOUVEAU : Description + bouton éditer
+                        HStack(spacing: 6) {
+                            Text(chatViewModel.description(for: chat.model))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .italic()
+                                .lineLimit(2)
+                            
+                            Button(action: {
+                                descriptionDraft = chatViewModel.description(for: chat.model)
+                                editingModelDescription = chat.model
+                            }) {
+                                Image(systemName: "pencil.circle")
+                                    .font(.caption)
+                                    .foregroundStyle(.blue)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Modifier la description")
+                            
+                            Spacer()
                         }
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 4)
+                        .padding(.top, 2)
+                        .padding(.leading, 4)
                         
                         HStack {
                             Text("Hôte")
@@ -89,9 +118,9 @@ struct ChatPreferencesView: View {
                                 .foregroundStyle(.secondary)
                             Spacer()
                             TextField("http://127.0.0.1:11434", text: $hostDraft)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 180)
-                            .onSubmit { applyHostAndRefresh(for: chat) }
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 180)
+                                .onSubmit { applyHostAndRefresh(for: chat) }
                         }
 
                         if let hostError {
@@ -339,6 +368,29 @@ struct ChatPreferencesView: View {
                 }
                 .padding()
             }
+            // ✅ NOUVEAU : Alerte pour éditer la description
+            .alert("Description du modèle", isPresented: Binding(
+                get: { editingModelDescription != nil },
+                set: { if !$0 { editingModelDescription = nil } }
+            )) {
+                TextField("Description", text: $descriptionDraft, axis: .vertical)
+                    .lineLimit(3...6)
+                Button("Annuler", role: .cancel) {
+                    editingModelDescription = nil
+                    descriptionDraft = ""
+                }
+                Button("Enregistrer") {
+                    if let model = editingModelDescription {
+                        chatViewModel.setDescription(descriptionDraft, for: model)
+                    }
+                    editingModelDescription = nil
+                    descriptionDraft = ""
+                }
+            } message: {
+                if let model = editingModelDescription {
+                    Text("Modèle : \(model)\n\nSaisissez une description personnalisée. Laissez vide pour utiliser la description automatique.")
+                }
+            }
             .onAppear {
                 hostDraft = chat.host ?? ""
                 chat.synchronizeVerboseMode()
@@ -358,33 +410,47 @@ struct ChatPreferencesView: View {
     }
 
     private func applyHostAndRefresh(for chat: Chat) {
-        let sanitizedHost = hostDraft
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .removeTrailingSlash()
-
-        guard sanitizedHost.isValidURL(), let baseURL = URL(string: sanitizedHost) else {
-            hostError = "L’URL de l’hôte est invalide."
+        var sanitizedHost = hostDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        while sanitizedHost.hasSuffix("/") {
+            sanitizedHost.removeLast()
+        }
+        
+        if !sanitizedHost.hasPrefix("http://") && !sanitizedHost.hasPrefix("https://") {
+            sanitizedHost = "http://" + sanitizedHost
+        }
+        
+        guard let baseURL = URL(string: sanitizedHost), baseURL.host != nil else {
+            hostError = "L'URL de l'hôte est invalide."
             return
         }
 
         let updatedOllamaKit = OllamaKit(baseURL: baseURL)
-        chat.host = sanitizedHost
+        chat.host = baseURL.absoluteString
         ollamaKit = updatedOllamaKit
-        hostDraft = sanitizedHost
+        hostDraft = baseURL.absoluteString
         hostError = nil
         chatViewModel.fetchModels(updatedOllamaKit)
     }
     
-    // ✅ NOUVEAU : Étiquette du modèle avec emoji Vision/Texte
-    private func modelLabel(for modelName: String) -> String {
-        let hasVision = isVisionModel(modelName)
-        // Tous les modèles comprennent le texte
-        return hasVision ? "💡🧾 \(modelName)" : "🧾 \(modelName)"
+    // ✅ Icône courte pour le menu déroulant
+    private func capabilityIcon(for modelName: String) -> String {
+        isVisionModel(modelName) ? "💡🧾" : "🧾"
     }
     
-    // ✅ NOUVEAU : Délègue au ViewModel pour utiliser les capacités réelles
+    // ✅ Badge texte pour le modèle sélectionné
+    private func capabilityBadge(for modelName: String) -> String {
+        isVisionModel(modelName) ? "Vision + Texte" : "Texte uniquement"
+    }
+    
+    // ✅ Détection des modèles multimodaux
     private func isVisionModel(_ name: String) -> Bool {
-        chatViewModel.isVisionModel(name)
+        let lower = name.lowercased()
+        let visionPatterns: [String] = [
+            "llava", "vision", "vl", "qwen3.5", "mimo",
+            "minicpm-v", "pixtral", "gemma3", "moondream"
+        ]
+        return visionPatterns.contains { lower.contains($0) }
     }
     
     private func estimatedTokens(for chat: Chat) -> Int {

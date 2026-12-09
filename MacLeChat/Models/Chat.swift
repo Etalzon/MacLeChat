@@ -35,12 +35,13 @@ final class Chat: Identifiable {
         self.host = Defaults[.defaultHost]
         self.systemPrompt = nil
         self.personaID = Defaults[.defaultPersonaID]
+        
+        /// ✅ MODIFIÉ : Utilise les Defaults au lieu de valeurs codées en dur
         self.temperature = Defaults[.defaultTemperature]
         self.topP = Defaults[.defaultTopP]
         self.topK = Defaults[.defaultTopK]
-        self.numCtx = 4096
-        self.repeatPenalty = 1.1
-        self.isWebSearchEnabled = Defaults[.webSearchEnabled]
+        self.numCtx = Defaults[.defaultNumCtx]
+        self.repeatPenalty = Defaults[.defaultRepeatPenalty]
     }
 
     func synchronizeVerboseMode() {

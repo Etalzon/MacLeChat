@@ -33,13 +33,14 @@ final class ChatViewModel {
     var error: ChatViewModelError? = nil
     
     var isSummarizing: Bool = false
-    var summaryError: String?
     
-    // ✅ NOUVEAU : Capacités réelles des modèles (vision, completion, tools...)
-    var modelCapabilities: [String: Set<String>] = [:]
+    /// ✅ NOUVEAU : Descriptions personnalisées (persistées dans UserDefaults)
+    var customModelDescriptions: [String: String] = [:]
+    private let modelDescriptionsKey = "customModelDescriptions"
     
     init(modelContext: ModelContext) {
         self.modelContext = modelContext
+        loadCustomDescriptions()  /// ✅ Charge les descriptions sauvegardées
     }
     
     var folders: [String] {
@@ -62,16 +63,8 @@ final class ChatViewModel {
             do {
                 let models = try await ollamaKit.models()
                 let modelNames = models.models.map { $0.name }
-                
-                // ✅ NOUVEAU : Récupérer les capacités de chaque modèle
-                var capabilities: [String: Set<String>] = [:]
-                for name in modelNames {
-                    capabilities[name] = await fetchCapabilities(for: name)
-                }
-                
                 await MainActor.run {
                     self.models = modelNames
-                    self.modelCapabilities = capabilities
                     self.loading = nil
                 }
             } catch {
@@ -83,39 +76,65 @@ final class ChatViewModel {
         }
     }
     
-    // ✅ NOUVEAU : Interroge /api/show pour obtenir les capacités réelles
-    private func fetchCapabilities(for modelName: String) async -> Set<String> {
-        guard let url = URL(string: (Defaults[.defaultHost]) + "/api/show") else {
-            return []
+    /// ✅ NOUVEAU : Charger les descriptions depuis UserDefaults
+    func loadCustomDescriptions() {
+        if let data = UserDefaults.standard.data(forKey: modelDescriptionsKey),
+           let dict = try? JSONDecoder().decode([String: String].self, from: data) {
+            self.customModelDescriptions = dict
         }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        
-        let body: [String: Any] = ["name": modelName]
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        
-        do {
-            let (data, _) = try await URLSession.shared.data(for: request)
-            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let caps = json["capabilities"] as? [String] {
-                return Set(caps)
-            }
-        } catch {
-            print("Erreur fetchCapabilities pour \(modelName): \(error)")
-        }
-        return []
     }
     
-    // ✅ NOUVEAU : Vérifie si un modèle supporte la vision
-    func isVisionModel(_ name: String) -> Bool {
-        if let caps = modelCapabilities[name] {
-            return caps.contains("vision")
+    /// ✅ NOUVEAU : Sauvegarder une description personnalisée
+    func setDescription(_ description: String, for modelName: String) {
+        if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            customModelDescriptions.removeValue(forKey: modelName)
+        } else {
+            customModelDescriptions[modelName] = description
         }
-        // Fallback sur les patterns si l'API n'a rien retourné
-        let lower = name.lowercased()
-        let patterns = ["llava", "vision", "vl", "qwen3.5", "mimo", "minicpm-v", "pixtral", "gemma3", "moondream"]
-        return patterns.contains { lower.contains($0) }
+        if let data = try? JSONEncoder().encode(customModelDescriptions) {
+            UserDefaults.standard.set(data, forKey: modelDescriptionsKey)
+        }
+    }
+    
+    /// ✅ NOUVEAU : Récupérer la description (custom > auto > fallback)
+    func description(for modelName: String) -> String {
+        // 1. Description personnalisée par l'utilisateur
+        if let custom = customModelDescriptions[modelName], !custom.isEmpty {
+            return custom
+        }
+        // 2. Description automatique par pattern
+        let lower = modelName.lowercased()
+        if lower.contains("coder") || lower.contains("code") {
+            return "Développement et génération de code."
+        }
+        if lower.contains("deepseek-r1") {
+            return "Raisonnement complexe, résolution de problèmes."
+        }
+        if lower.contains("qwen3.5") || lower.contains("qwen") {
+            return "Modèle Qwen polyvalent."
+        }
+        if lower.contains("mimo") {
+            return "Multimodal : vision et texte."
+        }
+        if lower.contains("llava") || lower.contains("vision") || lower.contains("vl") {
+            return "Vision : analyse et description d'images."
+        }
+        if lower.contains("gemma") {
+            return "Assistant polyvalent, compréhension et analyse de documents."
+        }
+        if lower.contains("llama") {
+            return "Assistant généraliste polyvalent."
+        }
+        if lower.contains("mistral") || lower.contains("mixtral") {
+            return "Raisonnement rapide et efficace."
+        }
+        if lower.contains("phi") {
+            return "Raisonnement mathématique et scientifique."
+        }
+        if lower.contains("heretic") || lower.contains("uncensored") || lower.contains("trial") {
+            return "Modèle expérimental non censuré."
+        }
+        return "Modèle personnalisé."
     }
     
     func create(model: String) {
@@ -172,16 +191,13 @@ final class ChatViewModel {
         }
         
         if let oldName = folderNameBeingRenamed {
-            // Renaming a folder updates all chats assigned to it.
             for chat in chats where chat.folderName == oldName {
                 chat.folderName = trimmedName
             }
         } else {
-            // Creating a folder moves the active chat into it.
             if let activeChat = activeChat {
                 activeChat.folderName = trimmedName
             } else {
-                // Si aucun chat actif, on crée un nouveau chat dans ce dossier
                 let newChat = Chat(model: Defaults[.defaultModel])
                 newChat.folderName = trimmedName
                 modelContext.insert(newChat)
@@ -206,68 +222,14 @@ final class ChatViewModel {
         try? modelContext.save()
     }
     
+    /// ✅ OPTIMISÉ : Continuer avec Résumé sans consommer trop de tokens
     func continueWithSummary(chat: Chat, ollamaKit: OllamaKit) async {
         self.isSummarizing = true
-        self.summaryError = nil
         defer { self.isSummarizing = false }
         
-        let request = OKChatRequestData(model: chat.model, messages: summaryMessages(for: chat))
-
-        var summary = ""
-        do {
-            for try await chunk in ollamaKit.chat(data: request) {
-                if let content = chunk.message?.content {
-                    summary += content
-                }
-            }
-
-            let trimmedSummary = summary.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmedSummary.isEmpty else {
-                throw ChatViewModelError.summary("Le modèle n’a renvoyé aucun résumé. Vérifiez Ollama puis réessayez.")
-            }
-
-            let newChat = Chat(model: chat.model)
-            newChat.name = "\(chat.name) (Suite Résumé)"
-            newChat.host = chat.host
-            newChat.systemPrompt = chat.systemPrompt
-            newChat.personaID = chat.personaID
-            newChat.temperature = chat.temperature
-            newChat.topP = chat.topP
-            newChat.topK = chat.topK
-            newChat.numCtx = chat.numCtx
-            newChat.repeatPenalty = chat.repeatPenalty
-            newChat.folderName = chat.folderName
-            newChat.isWebSearchEnabled = chat.isWebSearchEnabled
-            newChat.isVerboseModeEnabled = chat.isVerboseModeEnabled
-
-            let contextMsg = Message(prompt: "Résumé de notre travail précédent :\n\n\(trimmedSummary)\n\nNous reprenons à partir de là. Dis-moi « Suivant » pour que je te donne la prochaine instruction.")
-            contextMsg.response = "J’ai pris connaissance du résumé et je suis prêt pour la suite."
-            contextMsg.isHidden = true
-            newChat.messages.append(contextMsg)
-
-            modelContext.insert(newChat)
-            do {
-                try modelContext.save()
-            } catch {
-                modelContext.delete(newChat)
-                throw error
-            }
-
-            chats.insert(newChat, at: 0)
-            activeChat = newChat
-            selectedChats = [newChat]
-            shouldFocusPrompt = true
-        } catch {
-            summaryError = "Impossible de continuer avec le résumé : \(error.localizedDescription)"
-        }
-    }
-
-    func summaryMessages(for chat: Chat) -> [OKChatRequestData.Message] {
         var requestMessages = [OKChatRequestData.Message]()
         
-        for msg in chat.messages
-            .filter({ !$0.isHidden })
-            .sorted(by: { $0.createdAt < $1.createdAt }) {
+        for msg in chat.messages.sorted(by: { $0.createdAt < $1.createdAt }) {
             let contentToSend = msg.fullPrompt ?? msg.prompt
             requestMessages.append(OKChatRequestData.Message(role: .user, content: contentToSend))
             if let response = msg.response {
@@ -280,7 +242,44 @@ final class ChatViewModel {
         Inclus : decisions prises, code final, derniere etape faite, prochaine etape.
         """
         requestMessages.append(OKChatRequestData.Message(role: .user, content: promptResume))
-        return requestMessages
+        
+        let request = OKChatRequestData(model: chat.model, messages: requestMessages)
+        
+        var summary = ""
+        do {
+            for try await chunk in ollamaKit.chat(data: request) {
+                if let content = chunk.message?.content {
+                    summary += content
+                }
+            }
+        } catch {
+            self.error = .load("Impossible de générer le résumé : \(error.localizedDescription)")
+            return
+        }
+        
+        let newChat = Chat(model: chat.model)
+        newChat.name = "\(chat.name) (Suite Résumé)"
+        newChat.host = chat.host
+        newChat.systemPrompt = chat.systemPrompt
+        newChat.personaID = chat.personaID
+        newChat.temperature = chat.temperature
+        newChat.topP = chat.topP
+        newChat.topK = chat.topK
+        newChat.numCtx = chat.numCtx
+        newChat.repeatPenalty = chat.repeatPenalty
+        newChat.folderName = chat.folderName
+        newChat.isWebSearchEnabled = chat.isWebSearchEnabled
+        
+        let contextMsg = Message(prompt: "Resume de notre travail precedent :\n\n\(summary)\n\nNous reprenons a partir de la. Dis-moi 'Suivant' pour que je te donne la prochaine instruction.")
+        contextMsg.response = "Pret. J'ai bien pris connaissance du resume et je suis pret pour la suite du plan."
+        contextMsg.isHidden = true
+        newChat.messages.append(contextMsg)
+        
+        modelContext.insert(newChat)
+        try? modelContext.save()
+        self.activeChat = newChat
+        self.selectedChats = [newChat]
+        self.shouldFocusPrompt = true
     }
     
     func duplicateChat(chat: Chat) {
@@ -296,21 +295,17 @@ final class ChatViewModel {
         newChat.repeatPenalty = chat.repeatPenalty
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
-        newChat.isVerboseModeEnabled = chat.isVerboseModeEnabled
         
         for msg in chat.messages.sorted(by: { $0.createdAt < $1.createdAt }) {
             let newMsg = Message(prompt: msg.prompt)
             newMsg.response = msg.response
             newMsg.fullPrompt = msg.fullPrompt
             newMsg.usedWebSearch = msg.usedWebSearch
-            newMsg.generatedImageBase64 = msg.generatedImageBase64
-            newMsg.isImageGeneration = msg.isImageGeneration
             newMsg.isHidden = true
             newChat.messages.append(newMsg)
         }
         
         modelContext.insert(newChat)
-        self.chats.insert(newChat, at: 0)
         try? modelContext.save()
         self.activeChat = newChat
         self.selectedChats = [newChat]
@@ -329,10 +324,8 @@ final class ChatViewModel {
         newChat.repeatPenalty = chat.repeatPenalty
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
-        newChat.isVerboseModeEnabled = chat.isVerboseModeEnabled
         
         modelContext.insert(newChat)
-        self.chats.insert(newChat, at: 0)
         try? modelContext.save()
         self.activeChat = newChat
         self.selectedChats = [newChat]
@@ -356,5 +349,4 @@ enum ChatViewModelLoading {
 enum ChatViewModelError: Error {
     case load(String)
     case fetchModels(String)
-    case summary(String)
 }

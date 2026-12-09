@@ -5,16 +5,18 @@ import Foundation
 import AppKit.NSFont
 
 extension Defaults.Keys {
-    static let defaultChatName = Key<String>("defaultChatName", default: "Nouvelle conversation")
-    static let defaultModel = Key<String>("defaultModel", default: "")
     static let defaultHost = Key<String>("defaultHost", default: "http://localhost:11434")
-    static let fontSize = Key<Double>("fontSize", default: NSFont.systemFontSize)
-    static let defaultSystemPrompt = Key<String>("defaultSystemPrompt", default: "Vous êtes MacLeChat, un assistant utile.")
-    static let defaultPersonaID = Key<String>("defaultPersonaID", default: ChatPersona.generalist.rawValue)
-    static let defaultTemperature = Key<Double>("defaultTemperature", default: 0.7)
+    static let defaultModel = Key<String>("defaultModel", default: "gemma4:12b-mlx")
+    static let defaultChatName = Key<String>("defaultChatName", default: "New Chat")
+    static let defaultPersonaID = Key<String>("defaultPersonaID", default: "")
+    static let defaultSystemPrompt = Key<String>("defaultSystemPrompt", default: "Tu es MacLeChat, un assistant utile.")
+    static let fontSize = Key<Double>("fontSize", default: 14.0)
+    static let codeHighlightingEnabled = Key<Bool>("codeHighlightingEnabled", default: true)
+    
+    /// ✅ NOUVEAU : Paramètres de génération par défaut
+    static let defaultTemperature = Key<Double>("defaultTemperature", default: 0.3)
     static let defaultTopP = Key<Double>("defaultTopP", default: 0.9)
     static let defaultTopK = Key<Int>("defaultTopK", default: 40)
-    
-    static let codeHighlightingEnabled = Key<Bool>("codeHighlightingEnabled", default: true)
-    static let webSearchEnabled = Key<Bool>("webSearchEnabled", default: true)
+    static let defaultNumCtx = Key<Int>("defaultNumCtx", default: 16384)
+    static let defaultRepeatPenalty = Key<Double>("defaultRepeatPenalty", default: 1.5)
 }

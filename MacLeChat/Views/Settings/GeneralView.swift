@@ -6,7 +6,6 @@ import SwiftUI
 struct GeneralView: View {
     @Default(.defaultHost) private var defaultHost
     @Default(.defaultPersonaID) private var defaultPersonaID
-    @Default(.webSearchEnabled) private var webSearchEnabled
     
     @State private var isUpdateOllamaHostPresented = false
     @State private var isPersonaPromptPresented = false
@@ -68,7 +67,6 @@ struct GeneralView: View {
             }
 
             Section {
-                Toggle("Recherche Web DuckDuckGo par défaut", isOn: $webSearchEnabled)
             } footer: {
                 SectionFooter("Active ou désactive DuckDuckGo pour les nouvelles conversations. Le réglage peut être changé dans les préférences de chaque conversation. Jusqu'à 300 caractères de la question sont transmis ; les images ne sont pas envoyées.")
             }
