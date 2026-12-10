@@ -1,4 +1,4 @@
-// Extensions/Color+Hex.swift
+/// Extensions/Color+Hex.swift
 
 import Foundation
 import SwiftUI
@@ -31,5 +31,15 @@ extension Color {
         }
         
         self.init(.sRGB, red: Double(r) / 255, green: Double(g) / 255, blue:  Double(b) / 255, opacity: Double(a) / 255)
+    }
+}
+// MARK: - Hex Conversion
+extension Color {
+    func toHex() -> String? {
+        guard let components = NSColor(self).cgColor.components, components.count >= 3 else { return nil }
+        let r = Float(components[0])
+        let g = Float(components[1])
+        let b = Float(components[2])
+        return String(format: "#%02lX%02lX%02lX", lroundf(r * 255), lroundf(g * 255), lroundf(b * 255))
     }
 }

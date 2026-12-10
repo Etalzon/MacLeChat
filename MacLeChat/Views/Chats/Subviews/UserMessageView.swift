@@ -1,6 +1,7 @@
-/// Views/Chats/Subviews/UserMessageView.swift
+///Views/Chats/Subviews/UserMessageView.swift
 
 import SwiftUI
+import Defaults
 
 struct UserMessageView: View {
     let content: String
@@ -10,12 +11,14 @@ struct UserMessageView: View {
     let usedWebSearch: Bool
     let copyAction: (String) -> Void
     
+    // ✅ NOUVEAU : Utilise la couleur personnalisée
+    @Default(.accentColorHex) private var accentColorHex
+    
     var body: some View {
         HStack {
             Spacer()
             VStack(alignment: .trailing, spacing: 8) {
                 
-                // 1. Images
                 if let imagesBase64 = imagesBase64 {
                     ForEach(imagesBase64, id: \.self) { base64 in
                         if let data = Data(base64Encoded: base64),
@@ -29,7 +32,6 @@ struct UserMessageView: View {
                     }
                 }
                 
-                // 2. Fichiers joints
                 if let attachmentNames = attachmentNames {
                     let uniqueNames = Array(Set(attachmentNames)).sorted()
                     ForEach(uniqueNames, id: \.self) { name in
@@ -49,7 +51,6 @@ struct UserMessageView: View {
                     }
                 }
                 
-                // Badge indiquant si une recherche Web a été utilisée.
                 if usedWebSearch {
                     HStack(spacing: 4) {
                         Image(systemName: "globe")
@@ -63,14 +64,13 @@ struct UserMessageView: View {
                     .cornerRadius(8)
                 }
                 
-                // 4. Le texte de la question
                 Text(highlightedText(content, query: searchText))
                     .padding(12)
-                    .background(Color.accentColor)
+                    // ✅ MODIFIÉ : Bulle de couleur personnalisée
+                    .background(Color(hex: accentColorHex))
                     .foregroundColor(.white)
                     .cornerRadius(16)
                 
-                // ✅ NOUVEAU : Icône copier sous la question
                HStack(spacing: 8) {
                    Button(action: { copyAction(content) }) {
                        Image(systemName: "doc.on.doc")
@@ -88,7 +88,6 @@ struct UserMessageView: View {
         }
     }
     
-    // Fonction de surbrillance
     private func highlightedText(_ text: String, query: String) -> AttributedString {
         var attributedString = AttributedString(text)
         guard !query.isEmpty else { return attributedString }

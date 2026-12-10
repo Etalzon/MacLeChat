@@ -14,10 +14,10 @@ struct ChatPreferencesView: View {
     @State private var editingModelDescription: String? = nil
     @State private var descriptionDraft: String = ""
     
-    // ✅ NOUVEAU : Modèle de diffusion (Images) sélectionné
+    // ✅ Modèle de diffusion (Images) sélectionné
     @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
     
-    // ✅ NOUVEAU : Paramètres d'image
+    // ✅ Paramètres d'image
     @AppStorage("imageResolution") private var imageResolution: Int = 512
     @AppStorage("imageSteps") private var imageSteps: Int = 4
     @AppStorage("negativePrompt") private var negativePrompt: String = "low quality, blurry, bad anatomy, watermark, text"
@@ -29,40 +29,12 @@ struct ChatPreferencesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     
-                    // MARK: - Continuer avec résumé
-                    VStack(alignment: .leading, spacing: 8) {
-                        Button(action: {
-                            Task { await chatViewModel.continueWithSummary(chat: chat, ollamaKit: ollamaKit) }
-                        }) {
-                            HStack {
-                                if chatViewModel.isSummarizing {
-                                    ProgressView().controlSize(.small)
-                                    Text("Création du résumé...")
-                                } else {
-                                    Image(systemName: "doc.text.below.ecg")
-                                    Text("Continuer avec Résumé")
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .disabled(chatViewModel.isSummarizing || !(chat.host ?? Defaults[.defaultHost]).isValidURL())
-                        
-                        Text("L'IA résume la conversation, puis ouvre un nouveau chat avec ce résumé en mémoire. Le compteur de tokens repart à zéro.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    
-                    Divider()
-                    
-                    // ✅ SECTION MODÈLE DE DIFFUSION (Images) & PARAMÈTRES
+                    // MARK: - 1. GÉNÉRATION D'IMAGES (MIRAGE)
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Génération d'images (Mirage)")
                             .font(.headline)
                         
-                        // Modèle
+                        // Modèle de diffusion
                         VStack(alignment: .leading, spacing: 4) {
                             Picker("Modèle de diffusion", selection: $selectedDiffusionModel) {
                                 if chatViewModel.diffusionModels.isEmpty {
@@ -113,14 +85,14 @@ struct ChatPreferencesView: View {
                                 .foregroundStyle(.secondary)
                         }
                         
-                        // ✅ NOUVEAU : Prompt Négatif
+                        // Prompt Négatif
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Prompt négatif (à éviter)")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             
                             TextEditor(text: $negativePrompt)
-                                .font(.body) // ✅ Taille augmentée ici (au lieu de .caption)
+                                .font(.body)
                                 .frame(height: 60)
                                 .padding(4)
                                 .background(Color(NSColor.textBackgroundColor))
@@ -141,11 +113,37 @@ struct ChatPreferencesView: View {
                     
                     Divider()
                     
-                    // SECTION 1 : MODÈLE TEXTE ET HÔTE
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Modèle (Texte)")
+                    // MARK: - 2. GESTION DU MODÈLE TEXTE
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Gestion du modèle texte")
                             .font(.headline)
                         
+                        // ✅ Bouton "Continuer avec Résumé"
+                        Button(action: {
+                            Task { await chatViewModel.continueWithSummary(chat: chat, ollamaKit: ollamaKit) }
+                        }) {
+                            HStack {
+                                if chatViewModel.isSummarizing {
+                                    ProgressView().controlSize(.small)
+                                    Text("Création du résumé...")
+                                } else {
+                                    Image(systemName: "doc.text.below.ecg")
+                                    Text("Continuer avec Résumé")
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .disabled(chatViewModel.isSummarizing || !(chat.host ?? Defaults[.defaultHost]).isValidURL())
+                        
+                        Text("L'IA résume la conversation, puis ouvre un nouveau chat avec ce résumé en mémoire. Le compteur de tokens repart à zéro.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.bottom, 4)
+                        
+                        // Modèle Texte
                         HStack(spacing: 8) {
                             ModelPickerView(selection: $chat.model, currentModel: chat.model)
                             modelBadgeView(for: chat.model)
@@ -161,11 +159,10 @@ struct ChatPreferencesView: View {
                         
                         refreshHostButton(for: chat)
                     }
-                    .padding(.bottom, 8)
                     
                     Divider()
                     
-                    // SECTION 2 : PERSONA (Rôles)
+                    // MARK: - 3. PERSONA & PROMPT SYSTÈME
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Rôle de l'IA").font(.headline)
                         
@@ -176,7 +173,6 @@ struct ChatPreferencesView: View {
                         }
                     }
                     
-                    // SECTION 3 : SYSTEM PROMPT
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Prompt système").font(.headline)
                         
@@ -194,7 +190,7 @@ struct ChatPreferencesView: View {
                     
                     Divider()
                     
-                    // MARK: - Confidentialité
+                    // MARK: - 4. CONFIDENTIALITÉ
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Confidentialité").font(.headline)
                         
@@ -209,9 +205,10 @@ struct ChatPreferencesView: View {
                         Text("Si désactivé, aucune question n'est envoyée à DuckDuckGo. Le modèle Ollama peut toutefois être distant selon l'hôte configuré.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
+                    
                     Divider()
                     
-                    // SECTION 5 : PARAMÈTRES DE GÉNÉRATION TEXTE
+                    // MARK: - 5. PARAMÈTRES DE GÉNÉRATION TEXTE
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Paramètres de génération (Texte)").font(.headline)
                         
@@ -294,7 +291,7 @@ struct ChatPreferencesView: View {
                     
                     Divider()
                     
-                    // SECTION 6 : COMPTEUR DE TOKENS
+                    // MARK: - 6. COMPTEUR DE TOKENS
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Utilisation du contexte").font(.headline)
                         
@@ -424,8 +421,8 @@ struct ChatPreferencesView: View {
     
     private func modelBadgeBackground(for modelName: String) -> Color {
         return isVisionModel(modelName)
-        ? Color.purple.opacity(0.15)
-        : Color.gray.opacity(0.15)
+            ? Color.purple.opacity(0.15)
+            : Color.gray.opacity(0.15)
     }
     
     @ViewBuilder
@@ -442,10 +439,10 @@ struct ChatPreferencesView: View {
 
 struct ModelPickerView: View {
     @Environment(ChatViewModel.self) private var chatViewModel
-    
+
     @Binding var selection: String
     var currentModel: String
-    
+
     var body: some View {
         Picker("Modèle sélectionné", selection: $selection) {
             if chatViewModel.models.isEmpty {
@@ -460,11 +457,11 @@ struct ModelPickerView: View {
         }
         .labelsHidden()
     }
-    
+
     private func capabilityIcon(for modelName: String) -> String {
         isVisionModel(modelName) ? "💡🧾" : "🧾"
     }
-    
+
     private func isVisionModel(_ name: String) -> Bool {
         let lower = name.lowercased()
         let visionPatterns = ["llava", "vision", "vl", "qwen3.5", "mimo", "minicpm-v", "pixtral", "gemma3", "moondream"]
@@ -474,7 +471,7 @@ struct ModelPickerView: View {
 
 struct PersonaPickerView: View {
     @Bindable var chat: Chat
-    
+
     var body: some View {
         Picker("Rôle", selection: Binding(
             get: { chat.personaID ?? "" },

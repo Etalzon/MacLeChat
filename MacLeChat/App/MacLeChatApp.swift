@@ -10,6 +10,10 @@ struct MacLeChatApp: App {
     @State private var chatViewModel: ChatViewModel
     @State private var messageViewModel: MessageViewModel
     @State private var codeHighlighter: CodeHighlighter
+    
+    // ✅ NOUVEAU : Écoute des réglages d'apparence
+    @Default(.accentColorHex) private var accentColorHex
+    @Default(.appearanceMode) private var appearanceMode
 
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([Chat.self, Message.self])
@@ -51,6 +55,10 @@ struct MacLeChatApp: App {
                 .environment(chatViewModel)
                 .environment(messageViewModel)
                 .environment(codeHighlighter)
+                // ✅ NOUVEAU : Couleur personnalisée
+                .tint(Color(hex: accentColorHex))
+                // ✅ NOUVEAU : Mode clair / sombre / auto
+                .preferredColorScheme(colorSchemeFor(appearanceMode))
         }
         .modelContainer(sharedModelContainer)
         .keyboardShortcut(KeyboardShortcut("n", modifiers: [.command, .shift]))
@@ -82,5 +90,14 @@ struct MacLeChatApp: App {
 
     func decreaseFontSize() {
         Defaults[.fontSize] = max(Defaults[.fontSize] - 1, 8)
+    }
+    
+    // ✅ NOUVEAU : Conversion du mode texte en ColorScheme
+    private func colorSchemeFor(_ mode: String) -> ColorScheme? {
+        switch mode {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil // "auto" suit macOS
+        }
     }
 }
