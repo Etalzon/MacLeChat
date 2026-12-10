@@ -1,5 +1,5 @@
 {
-  "originHash" : "7a62e2f9f73560872f78209faf1eb4f068f3a242ae60491f190dc29afdd95ad0",
+  "originHash" : "3fef936988ad6808d92b59ed1c21a26b98ec58a232616f7e6945513b77f2c73a",
   "pins" : [
     {
       "identity" : "chatfield",
@@ -26,6 +26,15 @@
       "state" : {
         "revision" : "bcf2d0590f32ac2528feb72d7e34f5b463801a47",
         "version" : "2.2.1"
+      }
+    },
+    {
+      "identity" : "mirage",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/haplollc/Mirage.git",
+      "state" : {
+        "revision" : "34b9bbf0b17a1aa42593d7e9d64ff55091944ec9",
+        "version" : "0.2.0"
       }
     },
     {

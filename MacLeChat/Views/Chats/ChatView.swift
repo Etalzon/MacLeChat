@@ -36,6 +36,7 @@ struct ChatView: View {
     @State private var showAttachmentErrorAlert: Bool = false
     @State private var webSearchError: String? = nil
     @State private var exportError: String?
+    
     private static let unavailableBaseURL = URL(fileURLWithPath: "/")
 
     init() {
@@ -221,6 +222,8 @@ struct ChatView: View {
         
         AssistantMessageView(
             content: content,
+            imageBase64: message.generatedImageBase64,
+            isImageGeneration: message.isImageGeneration,
             isGenerating: messageViewModel.loading == .generate,
             isLastMessage: isLast,
             searchText: chatViewModel.searchText,
@@ -318,7 +321,7 @@ struct ChatView: View {
                     if speechRecognizer.isRecording { prompt = newValue }
                 }
 
-                // Bouton Envoyer / Stop
+                // Bouton Envoyer / Stop (Il gère maintenant l'image automatiquement)
                 Button(action: generateAction) {
                     Image(systemName: messageViewModel.loading == .generate ? "stop.fill" : "arrow.up")
                         .font(.system(size: 18, weight: .bold))
@@ -467,6 +470,16 @@ struct ChatView: View {
             return
         }
 
+        // ✅ Détection automatique de l'image
+        let requestsImage = selectedFileURLs.isEmpty
+            && attachedTexts.isEmpty
+            && Self.isImageGenerationRequest(currentPrompt)
+        if requestsImage {
+            self.prompt = ""
+            messageViewModel.generateImage(prompt: currentPrompt, activeChat: activeChat)
+            return
+        }
+
         guard validatedHostURL(for: activeChat) != nil else {
             chatViewModel.error = .fetchModels("L’adresse de l’hôte Ollama est invalide. Vérifiez les préférences de la conversation.")
             return
@@ -576,6 +589,11 @@ struct ChatView: View {
     private func regenerateAction() {
         guard let activeChat = chatViewModel.activeChat else { return }
         
+        if messageViewModel.messages.last?.isImageGeneration == true {
+            messageViewModel.regenerateImage(activeChat: activeChat)
+            return
+        }
+        
         guard
               validatedHostURL(for: activeChat) != nil,
               !activeChat.model.isEmpty else {
@@ -586,6 +604,23 @@ struct ChatView: View {
         }
         if messageViewModel.loading == .generate { messageViewModel.cancelGeneration() } else { messageViewModel.regenerate(ollamaKit, activeChat: activeChat) }
         prompt = ""
+    }
+
+    private static func isImageGenerationRequest(_ prompt: String) -> Bool {
+        let normalizedPrompt = prompt
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let firstWord = normalizedPrompt
+            .split(whereSeparator: { !$0.isLetter })
+            .first
+        let creationVerbs: Set<String> = [
+            "cree", "creer", "genere", "generer", "dessine", "dessiner",
+            "illustre", "illustrer", "draw", "generate"
+        ]
+        let startsWithCreationVerb = firstWord.map { creationVerbs.contains(String($0)) } ?? false
+        let requestsVisualOutput = ["image", "dessin", "illustration", "illustrer", "photo", "picture"]
+            .contains(where: normalizedPrompt.contains)
+        return startsWithCreationVerb || requestsVisualOutput
     }
 
     private func validatedHostURL(for chat: Chat) -> URL? {

@@ -5,6 +5,8 @@ import AppKit
 
 struct AssistantMessageView: View {
     let content: String
+    let imageBase64: String?
+    let isImageGeneration: Bool
     let isGenerating: Bool
     let isLastMessage: Bool
     let searchText: String
@@ -16,7 +18,24 @@ struct AssistantMessageView: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if isGenerating && content.isEmpty {
+            // ✅ AFFICHAGE IMAGE
+            if isImageGeneration, let imageBase64 = imageBase64,
+               let data = Data(base64Encoded: imageBase64),
+               let nsImage = NSImage(data: data) {
+                Image(nsImage: nsImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 512, maxHeight: 512)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .contextMenu {
+                        Button("Copier l'image") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.writeObjects([nsImage])
+                        }
+                    }
+            }
+            // ✅ AFFICHAGE TEXTE (TON CODE EXACT)
+            else if isGenerating && content.isEmpty {
                 ProgressView().controlSize(.small)
             } else if content.isEmpty {
                 EmptyView()
@@ -36,10 +55,20 @@ struct AssistantMessageView: View {
                     .textSelection(.enabled)
             }
             
+            // Boutons sous le message
             if !isGenerating {
                 HStack {
-                    Button(action: { copyAction(content) }) {
-                        Image(systemName: "doc.on.doc")
+                    Button(action: {
+                        if isImageGeneration, let imageBase64 = imageBase64,
+                           let data = Data(base64Encoded: imageBase64),
+                           let nsImage = NSImage(data: data) {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.writeObjects([nsImage])
+                        } else {
+                            copyAction(content)
+                        }
+                    }) {
+                        Image(systemName: isImageGeneration ? "photo.on.rectangle" : "doc.on.doc")
                     }.buttonStyle(.plain)
                     
                     if isLastMessage {
@@ -55,7 +84,6 @@ struct AssistantMessageView: View {
     private func highlightedText(_ text: String, query: String) -> AttributedString {
         var attributedString = AttributedString(text)
         var searchRange = text.startIndex..<text.endIndex
-
         while let range = text.range(of: query, options: .caseInsensitive, range: searchRange) {
             if let attributedRange = Range(range, in: attributedString) {
                 attributedString[attributedRange].backgroundColor = .yellow
@@ -63,7 +91,6 @@ struct AssistantMessageView: View {
             }
             searchRange = range.upperBound..<text.endIndex
         }
-
         return attributedString
     }
 }

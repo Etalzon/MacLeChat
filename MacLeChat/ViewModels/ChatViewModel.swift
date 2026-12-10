@@ -20,9 +20,7 @@ final class ChatViewModel {
     
     var isRenameChatPresented: Bool = false
     var chatNameTemp: String = ""
-    
     var isDeleteConfirmationPresented: Bool = false
-    
     var isFolderNamePresented: Bool = false
     var folderNameTemp: String = ""
     var folderNameBeingRenamed: String?
@@ -31,16 +29,13 @@ final class ChatViewModel {
     
     var loading: ChatViewModelLoading? = nil
     var error: ChatViewModelError? = nil
-    
     var isSummarizing: Bool = false
     
-    /// ✅ NOUVEAU : Descriptions personnalisées (persistées dans UserDefaults)
-    var customModelDescriptions: [String: String] = [:]
-    private let modelDescriptionsKey = "customModelDescriptions"
+    // ✅ Liste des modèles de diffusion (Images)
+    var diffusionModels: [String] = []
     
     init(modelContext: ModelContext) {
         self.modelContext = modelContext
-        loadCustomDescriptions()  /// ✅ Charge les descriptions sauvegardées
     }
     
     var folders: [String] {
@@ -76,65 +71,19 @@ final class ChatViewModel {
         }
     }
     
-    /// ✅ NOUVEAU : Charger les descriptions depuis UserDefaults
-    func loadCustomDescriptions() {
-        if let data = UserDefaults.standard.data(forKey: modelDescriptionsKey),
-           let dict = try? JSONDecoder().decode([String: String].self, from: data) {
-            self.customModelDescriptions = dict
-        }
-    }
-    
-    /// ✅ NOUVEAU : Sauvegarder une description personnalisée
-    func setDescription(_ description: String, for modelName: String) {
-        if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            customModelDescriptions.removeValue(forKey: modelName)
+    // ✅ MODIFIÉ : Force l'affichage du modèle d'image même si le dossier n'est pas lu
+    func fetchDiffusionModels() {
+        let modelDir = "/Volumes/Samsung 1T/OllaModel"
+        let fm = FileManager.default
+        
+        if let files = try? fm.contentsOfDirectory(atPath: modelDir) {
+            let found = files.filter { $0.hasSuffix(".gguf") && !$0.lowercased().contains("qwen") }.sorted()
+            self.diffusionModels = found.isEmpty ? ["z-image-turbo-Q3_K_M.gguf"] : found
         } else {
-            customModelDescriptions[modelName] = description
+            // Si on ne peut pas lire le dossier (Sandbox ou disque non monté),
+            // on force l'affichage du modèle qu'on a déjà téléchargé.
+            self.diffusionModels = ["z-image-turbo-Q3_K_M.gguf"]
         }
-        if let data = try? JSONEncoder().encode(customModelDescriptions) {
-            UserDefaults.standard.set(data, forKey: modelDescriptionsKey)
-        }
-    }
-    
-    /// ✅ NOUVEAU : Récupérer la description (custom > auto > fallback)
-    func description(for modelName: String) -> String {
-        // 1. Description personnalisée par l'utilisateur
-        if let custom = customModelDescriptions[modelName], !custom.isEmpty {
-            return custom
-        }
-        // 2. Description automatique par pattern
-        let lower = modelName.lowercased()
-        if lower.contains("coder") || lower.contains("code") {
-            return "Développement et génération de code."
-        }
-        if lower.contains("deepseek-r1") {
-            return "Raisonnement complexe, résolution de problèmes."
-        }
-        if lower.contains("qwen3.5") || lower.contains("qwen") {
-            return "Modèle Qwen polyvalent."
-        }
-        if lower.contains("mimo") {
-            return "Multimodal : vision et texte."
-        }
-        if lower.contains("llava") || lower.contains("vision") || lower.contains("vl") {
-            return "Vision : analyse et description d'images."
-        }
-        if lower.contains("gemma") {
-            return "Assistant polyvalent, compréhension et analyse de documents."
-        }
-        if lower.contains("llama") {
-            return "Assistant généraliste polyvalent."
-        }
-        if lower.contains("mistral") || lower.contains("mixtral") {
-            return "Raisonnement rapide et efficace."
-        }
-        if lower.contains("phi") {
-            return "Raisonnement mathématique et scientifique."
-        }
-        if lower.contains("heretic") || lower.contains("uncensored") || lower.contains("trial") {
-            return "Modèle expérimental non censuré."
-        }
-        return "Modèle personnalisé."
     }
     
     func create(model: String) {
@@ -185,15 +134,9 @@ final class ChatViewModel {
     
     func saveFolder() {
         let trimmedName = folderNameTemp.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else {
-            isFolderNamePresented = false
-            return
-        }
-        
+        guard !trimmedName.isEmpty else { isFolderNamePresented = false; return }
         if let oldName = folderNameBeingRenamed {
-            for chat in chats where chat.folderName == oldName {
-                chat.folderName = trimmedName
-            }
+            for chat in chats where chat.folderName == oldName { chat.folderName = trimmedName }
         } else {
             if let activeChat = activeChat {
                 activeChat.folderName = trimmedName
@@ -206,7 +149,6 @@ final class ChatViewModel {
                 self.selectedChats = [newChat]
             }
         }
-        
         isFolderNamePresented = false
         folderNameTemp = ""
         try? modelContext.save()
@@ -214,49 +156,33 @@ final class ChatViewModel {
     
     func deletePendingFolder() {
         if let folder = folderNamePendingDeletion {
-            for chat in chats where chat.folderName == folder {
-                chat.folderName = nil
-            }
+            for chat in chats where chat.folderName == folder { chat.folderName = nil }
         }
         folderNamePendingDeletion = nil
         try? modelContext.save()
     }
     
-    /// ✅ OPTIMISÉ : Continuer avec Résumé sans consommer trop de tokens
     func continueWithSummary(chat: Chat, ollamaKit: OllamaKit) async {
         self.isSummarizing = true
         defer { self.isSummarizing = false }
-        
         var requestMessages = [OKChatRequestData.Message]()
-        
         for msg in chat.messages.sorted(by: { $0.createdAt < $1.createdAt }) {
             let contentToSend = msg.fullPrompt ?? msg.prompt
             requestMessages.append(OKChatRequestData.Message(role: .user, content: contentToSend))
-            if let response = msg.response {
-                requestMessages.append(OKChatRequestData.Message(role: .assistant, content: response))
-            }
+            if let response = msg.response { requestMessages.append(OKChatRequestData.Message(role: .assistant, content: response)) }
         }
-        
-        let promptResume = """
-        Resume cette conversation en 5 lignes maximum.
-        Inclus : decisions prises, code final, derniere etape faite, prochaine etape.
-        """
+        let promptResume = "Resume cette conversation en 5 lignes maximum.\nInclus : decisions prises, code final, derniere etape faite, prochaine etape."
         requestMessages.append(OKChatRequestData.Message(role: .user, content: promptResume))
-        
         let request = OKChatRequestData(model: chat.model, messages: requestMessages)
-        
         var summary = ""
         do {
             for try await chunk in ollamaKit.chat(data: request) {
-                if let content = chunk.message?.content {
-                    summary += content
-                }
+                if let content = chunk.message?.content { summary += content }
             }
         } catch {
             self.error = .load("Impossible de générer le résumé : \(error.localizedDescription)")
             return
         }
-        
         let newChat = Chat(model: chat.model)
         newChat.name = "\(chat.name) (Suite Résumé)"
         newChat.host = chat.host
@@ -269,12 +195,10 @@ final class ChatViewModel {
         newChat.repeatPenalty = chat.repeatPenalty
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
-        
         let contextMsg = Message(prompt: "Resume de notre travail precedent :\n\n\(summary)\n\nNous reprenons a partir de la. Dis-moi 'Suivant' pour que je te donne la prochaine instruction.")
         contextMsg.response = "Pret. J'ai bien pris connaissance du resume et je suis pret pour la suite du plan."
         contextMsg.isHidden = true
         newChat.messages.append(contextMsg)
-        
         modelContext.insert(newChat)
         try? modelContext.save()
         self.activeChat = newChat
@@ -295,7 +219,6 @@ final class ChatViewModel {
         newChat.repeatPenalty = chat.repeatPenalty
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
-        
         for msg in chat.messages.sorted(by: { $0.createdAt < $1.createdAt }) {
             let newMsg = Message(prompt: msg.prompt)
             newMsg.response = msg.response
@@ -304,7 +227,6 @@ final class ChatViewModel {
             newMsg.isHidden = true
             newChat.messages.append(newMsg)
         }
-        
         modelContext.insert(newChat)
         try? modelContext.save()
         self.activeChat = newChat
@@ -324,7 +246,6 @@ final class ChatViewModel {
         newChat.repeatPenalty = chat.repeatPenalty
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
-        
         modelContext.insert(newChat)
         try? modelContext.save()
         self.activeChat = newChat
@@ -334,19 +255,33 @@ final class ChatViewModel {
     func removeTemporaryChat(chatToRemove: Chat) {
         if chatToRemove.messages.isEmpty {
             modelContext.delete(chatToRemove)
-            if let index = chats.firstIndex(of: chatToRemove) {
-                chats.remove(at: index)
-            }
+            if let index = chats.firstIndex(of: chatToRemove) { chats.remove(at: index) }
+        }
+    }
+    
+    func description(for modelName: String) -> String {
+        let key = "modelDescription." + modelName
+        if let custom = UserDefaults.standard.string(forKey: key), !custom.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return custom
+        }
+        let lower = modelName.lowercased()
+        let visionPatterns = ["llava", "vision", "vl", "qwen3.5", "mimo", "minicpm-v", "pixtral", "gemma3", "moondream"]
+        if visionPatterns.contains(where: { lower.contains($0) }) {
+            return "Modèle capable d'analyser des images et du texte."
+        }
+        return "Modèle généraliste optimisé pour les conversations textuelles."
+    }
+
+    func setDescription(_ description: String, for modelName: String) {
+        let key = "modelDescription." + modelName
+        let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+        } else {
+            UserDefaults.standard.set(trimmed, forKey: key)
         }
     }
 }
 
-enum ChatViewModelLoading {
-    case load
-    case fetchModels
-}
-
-enum ChatViewModelError: Error {
-    case load(String)
-    case fetchModels(String)
-}
+enum ChatViewModelLoading { case load, fetchModels }
+enum ChatViewModelError: Error { case load(String), fetchModels(String) }

@@ -1,4 +1,4 @@
-// App/MacLeChatApp.swift
+/// App/MacLeChatApp.swift
 
 import Defaults
 import SwiftUI

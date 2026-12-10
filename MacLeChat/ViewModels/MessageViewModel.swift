@@ -1,9 +1,10 @@
-// ViewModels/MessageViewModel.swift
+/// ViewModels/MessageViewModel.swift
 
 import Defaults
 import Foundation
 import OllamaKit
 import SwiftData
+import AppKit // ✅ Ajouté pour NSImage
 
 @MainActor
 @Observable
@@ -139,7 +140,7 @@ final class MessageViewModel {
                         tempResponse = ""
                     }
                 }
-
+                
                 if currentGenerationID == myGenerationID && !tempResponse.isEmpty {
                     if tempResponse.matches(of: /<\/?think>/).count == 1 { tempResponse += "\n</think>\n" }
                     if tempResponse.matches(of: /```/).count % 2 == 1 { tempResponse += "\n```\n" } else { tempResponse += "\n\n---\n" }
@@ -205,7 +206,77 @@ final class MessageViewModel {
         self.tempResponse = ""
         self.loading = nil
     }
-}
+    
+    // MARK: - Mirage Image Generation
+    // ✅ Ces fonctions sont maintenant BIEN À L'INTÉRIEUR de la classe
+    
+    func generateImage(prompt: String, activeChat: Chat) {
+        generationTask?.cancel()
+        generationTask = nil
+        
+        let myGenerationID = UUID()
+        currentGenerationID = myGenerationID
+        
+        self.loading = .generate
+        self.tempResponse = ""
+        self.error = nil
+        
+        let newMessage = Message(prompt: prompt)
+        newMessage.chat = activeChat
+        newMessage.isImageGeneration = true
+        modelContext.insert(newMessage)
+        self.messages.append(newMessage)
+        
+        generationTask = Task {
+            defer { self.loading = nil }
+            
+            do {
+                let cgImage = try await ImageGenerator.shared.generate(
+                    prompt: prompt,
+                    width: 512,
+                    height: 512,
+                    steps: 4
+                ) { progress in
+                    Task { @MainActor in
+                        self.tempResponse = "Génération : \(Int(progress * 100)) %"
+                    }
+                }
+                
+                let nsImage = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+                guard let tiff = nsImage.tiffRepresentation,
+                      let bitmap = NSBitmapImageRep(data: tiff),
+                      let png = bitmap.representation(using: .png, properties: [:]) else {
+                    throw NSError(domain: "ImageGeneration", code: -1,
+                                  userInfo: [NSLocalizedDescriptionKey: "Impossible de convertir l'image."])
+                }
+                
+                await MainActor.run {
+                    newMessage.generatedImageBase64 = png.base64EncodedString()
+                    newMessage.response = "Image générée : \(prompt)"
+                    activeChat.modifiedAt = .now
+                    self.tempResponse = ""
+                    try? self.modelContext.save()
+                }
+            } catch {
+                await MainActor.run {
+                    let meaningfulDetail = error.localizedDescription
+                    self.error = .generate("Erreur Mirage : \(meaningfulDetail)")
+                    newMessage.response = "Erreur : \(meaningfulDetail)"
+                    self.tempResponse = ""
+                    try? self.modelContext.save()
+                }
+            }
+        }
+    }
+    
+    func regenerateImage(activeChat: Chat) {
+        guard let lastMessage = messages.last, lastMessage.isImageGeneration else { return }
+        let prompt = lastMessage.prompt
+        modelContext.delete(lastMessage)
+        self.messages.removeLast()
+        generateImage(prompt: prompt, activeChat: activeChat)
+    }
+} // ✅ ACCollade fermante de la classe déplacée ici
 
 enum MessageViewModelLoading {
     case load
