@@ -1,10 +1,11 @@
-// Utils/ConversationExporter.swift
+/// Utils/ConversationExporter.swift
 
 import AppKit
 import CoreText
 import Foundation
 
 enum ConversationExporter {
+    // ✅ Format Texte Brut (.txt)
     static func text(for chat: Chat) -> String {
         let messages = chat.messages
             .filter { !$0.isHidden }
@@ -33,6 +34,34 @@ enum ConversationExporter {
         return sections.joined(separator: "\n\n---\n\n")
     }
 
+    // ✅ NOUVEAU : Format Markdown (.md)
+    static func markdown(for chat: Chat) -> String {
+        let messages = chat.messages
+            .filter { !$0.isHidden }
+            .sorted { $0.createdAt < $1.createdAt }
+
+        var result = "# \(chat.name)\n\n"
+        result += "**Modèle** : \(chat.model)\n"
+        result += "**Date d’exportation** : \(Date.now.formatted(date: .long, time: .shortened))\n\n---\n\n"
+
+        for message in messages {
+            result += "## 👤 Utilisateur\n\(message.fullPrompt ?? message.prompt)\n\n"
+            
+            if let attachmentNames = message.attachmentNames, !attachmentNames.isEmpty {
+                result += "*(Pièces jointes : \(attachmentNames.joined(separator: ", ")))*\n\n"
+            }
+            if message.usedWebSearch {
+                result += "*(Recherche Web : DuckDuckGo)*\n\n"
+            }
+            if let response = message.response, !response.isEmpty {
+                result += "## 🤖 Assistant\n\(response)\n\n---\n\n"
+            }
+        }
+
+        return result
+    }
+
+    // ✅ Format PDF (.pdf)
     static func writePDF(_ text: String, to url: URL) throws {
         let pageRect = CGRect(x: 0, y: 0, width: 595, height: 842)
         let margin: CGFloat = 48

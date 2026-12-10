@@ -4,7 +4,7 @@ import Defaults
 import Foundation
 import OllamaKit
 import SwiftData
-import AppKit // ✅ Ajouté pour NSImage
+import AppKit
 
 @MainActor
 @Observable
@@ -58,6 +58,14 @@ final class MessageViewModel {
         
         modelContext.insert(newMessage)
         self.messages.append(newMessage)
+        
+        // ✅ NOUVEAU : Renommage instantané du chat avec le début du prompt
+        if activeChat.name == "New Chat" || activeChat.name.isEmpty || activeChat.name == "Nouvelle conversation" {
+            let shortTitle = prompt.prefix(40).trimmingCharacters(in: .whitespacesAndNewlines)
+            activeChat.name = String(shortTitle) + (prompt.count > 40 ? "…" : "")
+            activeChat.modifiedAt = .now
+            try? modelContext.save()
+        }
         
         generationTask = Task {
             defer { self.loading = nil }
@@ -208,8 +216,6 @@ final class MessageViewModel {
     }
     
     // MARK: - Mirage Image Generation
-    // ✅ Ces fonctions sont maintenant BIEN À L'INTÉRIEUR de la classe
-    
     func generateImage(prompt: String, activeChat: Chat) {
         generationTask?.cancel()
         generationTask = nil
@@ -221,11 +227,24 @@ final class MessageViewModel {
         self.tempResponse = ""
         self.error = nil
         
+        let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedPrompt.isEmpty {
+            let title = String(trimmedPrompt.prefix(40))
+            activeChat.name = title.count < trimmedPrompt.count ? title + "…" : title
+            activeChat.modifiedAt = .now
+            try? modelContext.save()
+        }
+        
         let newMessage = Message(prompt: prompt)
         newMessage.chat = activeChat
         newMessage.isImageGeneration = true
         modelContext.insert(newMessage)
         self.messages.append(newMessage)
+        
+        // ✅ Lecture des paramètres d'image (y compris le prompt négatif)
+        let width = UserDefaults.standard.integer(forKey: "imageResolution") > 0 ? UserDefaults.standard.integer(forKey: "imageResolution") : 512
+        let steps = UserDefaults.standard.integer(forKey: "imageSteps") > 0 ? UserDefaults.standard.integer(forKey: "imageSteps") : 4
+        let negativePrompt = UserDefaults.standard.string(forKey: "negativePrompt") ?? ""
         
         generationTask = Task {
             defer { self.loading = nil }
@@ -233,9 +252,10 @@ final class MessageViewModel {
             do {
                 let cgImage = try await ImageGenerator.shared.generate(
                     prompt: prompt,
-                    width: 512,
-                    height: 512,
-                    steps: 4
+                    negativePrompt: negativePrompt, // ✅ Transmission ici
+                    width: width,
+                    height: width,
+                    steps: steps
                 ) { progress in
                     Task { @MainActor in
                         self.tempResponse = "Génération : \(Int(progress * 100)) %"
@@ -276,7 +296,7 @@ final class MessageViewModel {
         self.messages.removeLast()
         generateImage(prompt: prompt, activeChat: activeChat)
     }
-} // ✅ ACCollade fermante de la classe déplacée ici
+}
 
 enum MessageViewModelLoading {
     case load

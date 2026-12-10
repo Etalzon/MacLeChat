@@ -13,10 +13,14 @@ extension Defaults.Keys {
     static let fontSize = Key<Double>("fontSize", default: 14.0)
     static let codeHighlightingEnabled = Key<Bool>("codeHighlightingEnabled", default: true)
     
-    /// ✅ NOUVEAU : Paramètres de génération par défaut
+    // ✅ NOUVEAU : Paramètres de génération par défaut
     static let defaultTemperature = Key<Double>("defaultTemperature", default: 0.3)
     static let defaultTopP = Key<Double>("defaultTopP", default: 0.9)
     static let defaultTopK = Key<Int>("defaultTopK", default: 40)
     static let defaultNumCtx = Key<Int>("defaultNumCtx", default: 16384)
     static let defaultRepeatPenalty = Key<Double>("defaultRepeatPenalty", default: 1.5)
+    
+    // ✅ NOUVEAU : Thème personnalisé
+    static let accentColorHex = Key<String>("accentColorHex", default: "#8A2BE2") // Violet par défaut
+    static let appearanceMode = Key<String>("appearanceMode", default: "auto") // "auto", "light", "dark"
 }

@@ -1,4 +1,4 @@
-// Views/Chats/Subviews/ChatView.swift
+/// Views/Chats/Subviews/ChatView.swift
 
 import Defaults
 @preconcurrency import OllamaKit
@@ -38,6 +38,13 @@ struct ChatView: View {
     @State private var exportError: String?
     
     private static let unavailableBaseURL = URL(fileURLWithPath: "/")
+
+    // ✅ NOUVEAU : Enum pour les formats d'export
+    enum ExportFormat: String {
+        case markdown = "md"
+        case txt = "txt"
+        case pdf = "pdf"
+    }
 
     init() {
         let host = Defaults[.defaultHost]
@@ -144,12 +151,18 @@ struct ChatView: View {
         .navigationTitle(chatViewModel.activeChat?.name ?? "MacLeChat")
         .navigationSubtitle(chatViewModel.activeChat?.model ?? "Aucun modèle sélectionné")
         .toolbar {
+            // ✅ MODIFIÉ : Menu déroulant pour les 3 formats d'export
             ToolbarItem(placement: .primaryAction) {
-                Button("Exporter la conversation en PDF", systemImage: "square.and.arrow.up") {
-                    exportActiveConversation()
+                Menu {
+                    Button("Markdown (.md)") { exportConversation(format: .markdown) }
+                    Button("Texte brut (.txt)") { exportConversation(format: .txt) }
+                    Button("PDF (.pdf)") { exportConversation(format: .pdf) }
+                } label: {
+                    Label("Exporter", systemImage: "square.and.arrow.up")
                 }
                 .disabled(chatViewModel.activeChat?.messages.contains(where: { !$0.isHidden }) != true)
             }
+            
             ToolbarItem(placement: .primaryAction) {
                 Button("Afficher les préférences", systemImage: "sidebar.trailing") {
                     isPreferencesPresented.toggle()
@@ -188,7 +201,8 @@ struct ChatView: View {
                 Text(errorMessage)
             }
         }
-        .alert("Export PDF impossible", isPresented: Binding(
+        // ✅ MODIFIÉ : Titre de l'alerte d'export
+        .alert("Erreur d'export", isPresented: Binding(
             get: { exportError != nil },
             set: { if !$0 { exportError = nil } }
         )) {
@@ -321,7 +335,7 @@ struct ChatView: View {
                     if speechRecognizer.isRecording { prompt = newValue }
                 }
 
-                // Bouton Envoyer / Stop (Il gère maintenant l'image automatiquement)
+                // Bouton Envoyer / Stop
                 Button(action: generateAction) {
                     Image(systemName: messageViewModel.loading == .generate ? "stop.fill" : "arrow.up")
                         .font(.system(size: 18, weight: .bold))
@@ -441,17 +455,37 @@ struct ChatView: View {
         NSPasteboard.general.setString(content, forType: .string)
     }
 
-    private func exportActiveConversation() {
+    // ✅ NOUVELLE FONCTION : Export multi-formats
+    private func exportConversation(format: ExportFormat) {
         guard let chat = chatViewModel.activeChat else { return }
-
+        
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.pdf]
-        panel.nameFieldStringValue = "\(chat.name).pdf"
+        
+        switch format {
+        case .markdown:
+            panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
+        case .txt:
+            panel.allowedContentTypes = [.plainText]
+        case .pdf:
+            panel.allowedContentTypes = [.pdf]
+        }
+        
+        panel.nameFieldStringValue = "\(chat.name).\(format.rawValue)"
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
-
+        
         do {
-            try ConversationExporter.writePDF(ConversationExporter.text(for: chat), to: url)
+            switch format {
+            case .markdown:
+                let content = ConversationExporter.markdown(for: chat)
+                try content.write(to: url, atomically: true, encoding: .utf8)
+            case .txt:
+                let content = ConversationExporter.text(for: chat)
+                try content.write(to: url, atomically: true, encoding: .utf8)
+            case .pdf:
+                let content = ConversationExporter.text(for: chat)
+                try ConversationExporter.writePDF(content, to: url)
+            }
         } catch {
             exportError = error.localizedDescription
         }
@@ -470,7 +504,6 @@ struct ChatView: View {
             return
         }
 
-        // ✅ Détection automatique de l'image
         let requestsImage = selectedFileURLs.isEmpty
             && attachedTexts.isEmpty
             && Self.isImageGenerationRequest(currentPrompt)

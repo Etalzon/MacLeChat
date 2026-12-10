@@ -1,3 +1,5 @@
+/// Services/ImageGenerator.swift
+
 import Foundation
 import AppKit
 import Mirage
@@ -69,7 +71,8 @@ final class ImageGenerator {
         return "\(String(describing: error)) — \(error.localizedDescription)"
     }
     
-    func generate(prompt: String, width: Int = 512, height: Int = 512, steps: Int = 4, onProgress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> CGImage {
+    // ✅ NOUVEAU : Ajout de negativePrompt dans la signature
+    func generate(prompt: String, negativePrompt: String = "", width: Int = 512, height: Int = 512, steps: Int = 4, onProgress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> CGImage {
         isGenerating = true
         progress = 0.0
         lastError = nil
@@ -86,7 +89,15 @@ final class ImageGenerator {
                 }
             }
             
-            let image = try await engine.generate(.init(prompt: prompt, width: width, height: height, steps: steps, cfgScale: 1.0))
+            // ✅ Transmission du negativePrompt à Mirage
+            let image = try await engine.generate(.init(
+                prompt: prompt,
+                negativePrompt: negativePrompt,
+                width: width,
+                height: height,
+                steps: steps,
+                cfgScale: 1.0
+            ))
             
             Mirage.setProgressCallback(nil)
             return image

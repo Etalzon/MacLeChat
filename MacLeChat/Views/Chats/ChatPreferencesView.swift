@@ -17,6 +17,11 @@ struct ChatPreferencesView: View {
     // ✅ NOUVEAU : Modèle de diffusion (Images) sélectionné
     @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
     
+    // ✅ NOUVEAU : Paramètres d'image
+    @AppStorage("imageResolution") private var imageResolution: Int = 512
+    @AppStorage("imageSteps") private var imageSteps: Int = 4
+    @AppStorage("negativePrompt") private var negativePrompt: String = "low quality, blurry, bad anatomy, watermark, text"
+    
     var body: some View {
         if let activeChat = chatViewModel.activeChat {
             @Bindable var chat = activeChat
@@ -52,24 +57,83 @@ struct ChatPreferencesView: View {
                     
                     Divider()
                     
-                    // ✅ NOUVEAU : SECTION MODÈLE DE DIFFUSION (Images)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Modèle de diffusion (Images)")
+                    // ✅ SECTION MODÈLE DE DIFFUSION (Images) & PARAMÈTRES
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Génération d'images (Mirage)")
                             .font(.headline)
                         
-                        Picker("Modèle de diffusion", selection: $selectedDiffusionModel) {
-                            if chatViewModel.diffusionModels.isEmpty {
-                                Text("Aucun fichier .gguf trouvé").tag("")
-                            } else {
-                                ForEach(chatViewModel.diffusionModels, id: \.self) { model in
-                                    Text("🎨 \(model)").tag(model)
+                        // Modèle
+                        VStack(alignment: .leading, spacing: 4) {
+                            Picker("Modèle de diffusion", selection: $selectedDiffusionModel) {
+                                if chatViewModel.diffusionModels.isEmpty {
+                                    Text("Aucun fichier .gguf trouvé").tag("")
+                                } else {
+                                    ForEach(chatViewModel.diffusionModels, id: \.self) { model in
+                                        Text("🎨 \(model)").tag(model)
+                                    }
                                 }
                             }
+                            .labelsHidden()
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            
+                            diffusionFolderView
                         }
-                        .labelsHidden()
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                         
-                        diffusionFolderView
+                        // Résolution
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("Résolution")
+                                Spacer()
+                                Text("\(imageResolution) x \(imageResolution)")
+                                    .foregroundStyle(.secondary)
+                            }
+                            Picker("", selection: $imageResolution) {
+                                Text("512 x 512").tag(512)
+                                Text("768 x 768").tag(768)
+                                Text("1024 x 1024").tag(1024)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                        
+                        // Étapes
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("Étapes")
+                                Spacer()
+                                Text("\(imageSteps)")
+                                    .foregroundStyle(.secondary)
+                            }
+                            Slider(value: Binding(
+                                get: { Double(imageSteps) },
+                                set: { imageSteps = Int($0) }
+                            ), in: 1...20, step: 1)
+                            
+                            Text("Plus d'étapes = image plus propre, mais génération plus lente.")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        
+                        // ✅ NOUVEAU : Prompt Négatif
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Prompt négatif (à éviter)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            
+                            TextEditor(text: $negativePrompt)
+                                .font(.body) // ✅ Taille augmentée ici (au lieu de .caption)
+                                .frame(height: 60)
+                                .padding(4)
+                                .background(Color(NSColor.textBackgroundColor))
+                                .cornerRadius(6)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .stroke(Color.gray.opacity(0.3), lineWidth: 1)
+                                )
+                            
+                            Text("Ex: low quality, blurry, bad anatomy, watermark, text")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .onAppear {
                         chatViewModel.fetchDiffusionModels()
@@ -145,30 +209,11 @@ struct ChatPreferencesView: View {
                         Text("Si désactivé, aucune question n'est envoyée à DuckDuckGo. Le modèle Ollama peut toutefois être distant selon l'hôte configuré.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    
                     Divider()
                     
-                    // SECTION 4 : MODE BAVARD
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Mode de réponse").font(.headline)
-                        
-                        Toggle(isOn: Binding(
-                            get: { chat.isVerboseModeEnabled },
-                            set: { chat.setVerboseModeEnabled($0) }
-                        )) {
-                            Text("Mode bavard").font(.subheadline)
-                        }
-                        .toggleStyle(.switch)
-                        
-                        Text("Force l'IA à développer ses réponses en plusieurs paragraphes et à ne pas s'arrêter au milieu d'une explication.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    
-                    Divider()
-                    
-                    // SECTION 5 : PARAMÈTRES DE GÉNÉRATION
+                    // SECTION 5 : PARAMÈTRES DE GÉNÉRATION TEXTE
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Paramètres de génération").font(.headline)
+                        Text("Paramètres de génération (Texte)").font(.headline)
                         
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
@@ -379,8 +424,8 @@ struct ChatPreferencesView: View {
     
     private func modelBadgeBackground(for modelName: String) -> Color {
         return isVisionModel(modelName)
-            ? Color.purple.opacity(0.15)
-            : Color.gray.opacity(0.15)
+        ? Color.purple.opacity(0.15)
+        : Color.gray.opacity(0.15)
     }
     
     @ViewBuilder
@@ -397,10 +442,10 @@ struct ChatPreferencesView: View {
 
 struct ModelPickerView: View {
     @Environment(ChatViewModel.self) private var chatViewModel
-
+    
     @Binding var selection: String
     var currentModel: String
-
+    
     var body: some View {
         Picker("Modèle sélectionné", selection: $selection) {
             if chatViewModel.models.isEmpty {
@@ -415,11 +460,11 @@ struct ModelPickerView: View {
         }
         .labelsHidden()
     }
-
+    
     private func capabilityIcon(for modelName: String) -> String {
         isVisionModel(modelName) ? "💡🧾" : "🧾"
     }
-
+    
     private func isVisionModel(_ name: String) -> Bool {
         let lower = name.lowercased()
         let visionPatterns = ["llava", "vision", "vl", "qwen3.5", "mimo", "minicpm-v", "pixtral", "gemma3", "moondream"]
@@ -429,7 +474,7 @@ struct ModelPickerView: View {
 
 struct PersonaPickerView: View {
     @Bindable var chat: Chat
-
+    
     var body: some View {
         Picker("Rôle", selection: Binding(
             get: { chat.personaID ?? "" },

@@ -1,4 +1,4 @@
-// Views/Settings/Subviews/GeneralView.swift
+/// Views/Settings/Subviews/GeneralView.swift
 
 import Defaults
 import SwiftUI

@@ -1,3 +1,5 @@
+/// Views/Chats/Subviews/UserMessageView.swift
+
 import SwiftUI
 
 struct UserMessageView: View {
