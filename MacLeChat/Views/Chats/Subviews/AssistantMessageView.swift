@@ -1,11 +1,10 @@
 import Defaults
 import MarkdownUI
 import SwiftUI
+import AppKit
 
 struct AssistantMessageView: View {
     let content: String
-    let imageBase64: String?
-    let isImageGeneration: Bool
     let isGenerating: Bool
     let isLastMessage: Bool
     let searchText: String
@@ -17,23 +16,7 @@ struct AssistantMessageView: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let imageBase64,
-               let data = Data(base64Encoded: imageBase64),
-               let image = NSImage(data: data) {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: 512, maxHeight: 512)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-            } else if isGenerating && isImageGeneration {
-                HStack(spacing: 10) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(content)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-            } else if isGenerating && content.isEmpty {
+            if isGenerating && content.isEmpty {
                 ProgressView().controlSize(.small)
             } else if content.isEmpty {
                 EmptyView()

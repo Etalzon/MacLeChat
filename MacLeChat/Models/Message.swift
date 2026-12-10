@@ -1,4 +1,4 @@
-// Models/Message.swift
+/// Models/Message.swift
 
 import Foundation
 import SwiftData
@@ -13,9 +13,9 @@ final class Message {
     var createdAt: Date = Date()
     
     var imagesBase64: [String]?
-    var generatedImageBase64: String?
+    
     var attachmentNames: [String]?
-    var isImageGeneration: Bool = false
+    
     var isHidden: Bool = false // Conservé dans le contexte Ollama mais masqué dans l'interface.
     
     // Indique si ce message a déclenché une recherche DuckDuckGo.
