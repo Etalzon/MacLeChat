@@ -54,8 +54,8 @@
 		6D572A9B2B7D44CE9D7E112A /* DuckDuckGoSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D572A9A2B7D44CE9D7E112A /* DuckDuckGoSearchService.swift */; };
 		6D572A9D2B7D44CE9D7E112A /* ChatPersona.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D572A9C2B7D44CE9D7E112A /* ChatPersona.swift */; };
 		6D572A9F2B7D44CE9D7E112A /* ConversationExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D572A9E2B7D44CE9D7E112A /* ConversationExporter.swift */; };
-		C11F778730CCFA9200052AE9 /* TextToSpeechManager.swift.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11F778630CCFA8E00052AE9 /* TextToSpeechManager.swift.swift */; };
-		C11F778930CCFBEE00052AE9 /* OCRService.swift.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11F778830CCFBEC00052AE9 /* OCRService.swift.swift */; };
+		C11F778730CCFA9200052AE9 /* TextToSpeechManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11F778630CCFA8E00052AE9 /* TextToSpeechManager.swift */; };
+		C11F778930CCFBEE00052AE9 /* OCRService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11F778830CCFBEC00052AE9 /* OCRService.swift */; };
 		C11F778B30CD002500052AE9 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = C11F778A30CD002500052AE9 /* README.md */; };
 		C172B90630CA46AB00E690D1 /* Mirage in Frameworks */ = {isa = PBXBuildFile; productRef = C172B90530CA46AB00E690D1 /* Mirage */; };
 		C172B90830CA475500E690D1 /* ImageGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C172B90730CA475000E690D1 /* ImageGenerator.swift */; };
@@ -122,8 +122,8 @@
 		6D572A9A2B7D44CE9D7E112A /* DuckDuckGoSearchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuckDuckGoSearchService.swift; sourceTree = "<group>"; };
 		6D572A9C2B7D44CE9D7E112A /* ChatPersona.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatPersona.swift; sourceTree = "<group>"; };
 		6D572A9E2B7D44CE9D7E112A /* ConversationExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationExporter.swift; sourceTree = "<group>"; };
-		C11F778630CCFA8E00052AE9 /* TextToSpeechManager.swift.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextToSpeechManager.swift.swift; sourceTree = "<group>"; };
-		C11F778830CCFBEC00052AE9 /* OCRService.swift.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OCRService.swift.swift; sourceTree = "<group>"; };
+		C11F778630CCFA8E00052AE9 /* TextToSpeechManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextToSpeechManager.swift; sourceTree = "<group>"; };
+		C11F778830CCFBEC00052AE9 /* OCRService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OCRService.swift; sourceTree = "<group>"; };
 		C11F778A30CD002500052AE9 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		C172B90730CA475000E690D1 /* ImageGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageGenerator.swift; sourceTree = "<group>"; };
 		C191D96730B7188E00D9B5F4 /* AttachmentValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentValidator.swift; sourceTree = "<group>"; };
@@ -302,8 +302,8 @@
 		0AA41A1D2AF666670053B8DB /* Utils */ = {
 			isa = PBXGroup;
 			children = (
-				C11F778830CCFBEC00052AE9 /* OCRService.swift.swift */,
-				C11F778630CCFA8E00052AE9 /* TextToSpeechManager.swift.swift */,
+				C11F778830CCFBEC00052AE9 /* OCRService.swift */,
+				C11F778630CCFA8E00052AE9 /* TextToSpeechManager.swift */,
 				C1DAD8DD30BC52CF0051458C /* SpellCheckedTextField.swift */,
 				C191D96930B71C2800D9B5F4 /* AttachmentLoader.swift */,
 				C191D96730B7188E00D9B5F4 /* AttachmentValidator.swift */,
@@ -511,7 +511,7 @@
 				0A6E85262C5E98B20030A4AA /* SettingsView.swift in Sources */,
 				0A6E85272C5E98B20030A4AA /* GeneralView.swift in Sources */,
 				0A6E852B2C5E9A250030A4AA /* ChatPreferencesView.swift in Sources */,
-				C11F778730CCFA9200052AE9 /* TextToSpeechManager.swift.swift in Sources */,
+				C11F778730CCFA9200052AE9 /* TextToSpeechManager.swift in Sources */,
 				C1DAD8DE30BC52D30051458C /* SpellCheckedTextField.swift in Sources */,
 				0A6E851D2C5E98770030A4AA /* String+RemoveTrailingSlash.swift in Sources */,
 				C191D96A30B71C2C00D9B5F4 /* AttachmentLoader.swift in Sources */,
@@ -529,7 +529,7 @@
 				0ADB95E42C5D34B200EB0C60 /* SidebarListItemView.swift in Sources */,
 				0A4D35992AF5425900846890 /* AppView.swift in Sources */,
 				C1B7F55F30B24B39003B4C4F /* SpeechRecognizer.swift in Sources */,
-				C11F778930CCFBEE00052AE9 /* OCRService.swift.swift in Sources */,
+				C11F778930CCFBEE00052AE9 /* OCRService.swift in Sources */,
 				0ADB95E82C5D3BE900EB0C60 /* SidebarContextMenu.swift in Sources */,
 				0AFC5AA52C6694F400A148A2 /* ExperimentalView.swift in Sources */,
 				C172B90830CA475500E690D1 /* ImageGenerator.swift in Sources */,
