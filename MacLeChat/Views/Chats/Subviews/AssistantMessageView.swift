@@ -10,15 +10,20 @@ struct AssistantMessageView: View {
     let isGenerating: Bool
     let isLastMessage: Bool
     let searchText: String
+    let messageId: UUID // ✅ NOUVEAU : On a besoin de l'ID du message
+    
     let copyAction: (String) -> Void
     let regenerateAction: () -> Void
-
+    
     @Default(.fontSize) private var fontSize
     @Environment(CodeHighlighter.self) private var codeHighlighter
     
+    // ✅ NOUVEAU : Gestionnaire de voix
+    @State private var ttsManager = TextToSpeechManager.shared
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // ✅ AFFICHAGE IMAGE
+            
             if isImageGeneration, let imageBase64 = imageBase64,
                let data = Data(base64Encoded: imageBase64),
                let nsImage = NSImage(data: data) {
@@ -33,9 +38,7 @@ struct AssistantMessageView: View {
                             NSPasteboard.general.writeObjects([nsImage])
                         }
                     }
-            }
-            // ✅ AFFICHAGE TEXTE (TON CODE EXACT)
-            else if isGenerating && content.isEmpty {
+            } else if isGenerating && content.isEmpty {
                 ProgressView().controlSize(.small)
             } else if content.isEmpty {
                 EmptyView()
@@ -55,9 +58,9 @@ struct AssistantMessageView: View {
                     .textSelection(.enabled)
             }
             
-            // Boutons sous le message
             if !isGenerating {
-                HStack {
+                HStack(spacing: 12) { // J'ai ajouté un espacement entre les boutons
+                    // Bouton Copier
                     Button(action: {
                         if isImageGeneration, let imageBase64 = imageBase64,
                            let data = Data(base64Encoded: imageBase64),
@@ -69,27 +72,51 @@ struct AssistantMessageView: View {
                         }
                     }) {
                         Image(systemName: isImageGeneration ? "photo.on.rectangle" : "doc.on.doc")
-                    }.buttonStyle(.plain)
+                    }
+                    .buttonStyle(.plain)
+                    .help(isImageGeneration ? "Copier l'image" : "Copier le texte")
                     
+                    // ✅ NOUVEAU : Bouton Écouter (seulement pour le texte)
+                    if !isImageGeneration && !content.isEmpty {
+                        Button(action: {
+                            ttsManager.toggleSpeaking(text: content, id: messageId)
+                        }) {
+                            Image(systemName: ttsManager.isSpeaking && ttsManager.currentMessageId == messageId ? "stop.circle.fill" : "speaker.wave.2")
+                                .foregroundStyle(ttsManager.isSpeaking && ttsManager.currentMessageId == messageId ? .red : .secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help(ttsManager.isSpeaking && ttsManager.currentMessageId == messageId ? "Arrêter la lecture" : "Écouter la réponse")
+                    }
+                    
+                    // Bouton Régénérer
                     if isLastMessage {
                         Button(action: regenerateAction) {
                             Image(systemName: "arrow.clockwise")
-                        }.buttonStyle(.plain)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Régénérer")
                     }
-                }.foregroundStyle(.secondary).padding(.top, 4)
+                }
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
             }
         }
     }
-
+    
     private func highlightedText(_ text: String, query: String) -> AttributedString {
         var attributedString = AttributedString(text)
-        var searchRange = text.startIndex..<text.endIndex
-        while let range = text.range(of: query, options: .caseInsensitive, range: searchRange) {
-            if let attributedRange = Range(range, in: attributedString) {
-                attributedString[attributedRange].backgroundColor = .yellow
-                attributedString[attributedRange].foregroundColor = .black
+        guard !query.isEmpty else { return attributedString }
+        
+        let lowercasedText = text.lowercased()
+        let lowercasedQuery = query.lowercased()
+        var searchRange = lowercasedText.startIndex..<lowercasedText.endIndex
+        
+        while let range = lowercasedText.range(of: lowercasedQuery, range: searchRange) {
+            if let attrRange = Range(range, in: attributedString) {
+                attributedString[attrRange].backgroundColor = .yellow
+                attributedString[attrRange].foregroundColor = .black
             }
-            searchRange = range.upperBound..<text.endIndex
+            searchRange = range.upperBound..<lowercasedText.endIndex
         }
         return attributedString
     }

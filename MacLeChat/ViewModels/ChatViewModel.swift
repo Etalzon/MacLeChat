@@ -51,6 +51,21 @@ final class ChatViewModel {
             self.error = .load(error.localizedDescription)
         }
     }
+
+    // ✅ NOUVEAU : Nettoie les chats vides au démarrage
+    func cleanupEmptyChats() {
+        // On cherche les chats qui n'ont aucun message et qui s'appellent "New Chat"
+        let emptyChats = chats.filter { $0.messages.isEmpty }
+        
+        for chat in emptyChats {
+            modelContext.delete(chat)
+            self.chats.removeAll { $0.id == chat.id }
+        }
+        
+        if !emptyChats.isEmpty {
+            try? modelContext.save()
+        }
+    }
     
     func fetchModels(_ ollamaKit: OllamaKit) {
         self.loading = .fetchModels

@@ -42,11 +42,20 @@ struct MacLeChatApp: App {
         UserDefaults.standard.set(true, forKey: "NSContinuousSpellCheckingEnabled")
         UserDefaults.standard.set(true, forKey: "NSGrammarCheckingEnabled")
 
-        chatViewModel.create(model: Defaults[.defaultModel])
+        // ✅ MODIFIÉ : On charge les chats existants d'abord
+        chatViewModel.load()
         
-        guard let activeChat = chatViewModel.selectedChats.first else { return }
-        chatViewModel.activeChat = activeChat
-        messageViewModel.load(of: activeChat)
+        // ✅ MODIFIÉ : On nettoie les "New Chat" fantômes
+        chatViewModel.cleanupEmptyChats()
+        
+        // ✅ MODIFIÉ : Si on a des chats, on reprend le plus récent. Sinon on en crée un nouveau.
+        if let mostRecentChat = chatViewModel.chats.first {
+            chatViewModel.activeChat = mostRecentChat
+            chatViewModel.selectedChats = [mostRecentChat]
+            messageViewModel.load(of: mostRecentChat)
+        } else {
+            chatViewModel.create(model: Defaults[.defaultModel])
+        }
     }
     
     var body: some Scene {

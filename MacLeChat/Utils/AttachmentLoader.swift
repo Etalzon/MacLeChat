@@ -1,7 +1,8 @@
-// Utils/AttachmentLoader.swift
+/// Utils/AttachmentLoader.swift
 
 import Foundation
 import PDFKit
+import AppKit
 
 struct LoadedAttachment {
     let data: Data
@@ -22,19 +23,11 @@ enum AttachmentLoader {
         defer { if gotAccess { url.stopAccessingSecurityScopedResource() } }
         guard gotAccess else { throw AttachmentError.accessDenied(name) }
         
-        // Load directory contents recursively.
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
-            return try await loadDirectoryContents(url: url, progress: progress)
+            return try await loadDirectory(url: url, progress: progress)
         }
-
-        return try await loadFile(url: url, progress: progress)
-    }
-
-    private static func loadFile(url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> [LoadedAttachment] {
-        let name = url.lastPathComponent
-
-        // Chargement d'un fichier unique
+        
         let startTime = Date()
         let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
         let totalSize = (attrs[.size] as? Int64) ?? 0
@@ -42,27 +35,62 @@ enum AttachmentLoader {
         
         progress(0.0)
         
-        // PDF
+        // MARK: - PDF (avec OCR automatique si page scannée)
         if let type, type.conforms(to: .pdf) {
             guard let doc = PDFDocument(url: url) else {
                 throw AttachmentError.pdfExtractionFailed(name)
             }
             var fullText = ""
             let pageCount = max(doc.pageCount, 1)
+            
             for i in 0..<doc.pageCount {
                 try Task.checkCancellation()
-                if let page = doc.page(at: i), let txt = page.string {
-                    fullText += txt + "\n\n"
+                
+                if let page = doc.page(at: i) {
+                    var pageText = page.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    
+                    // ✅ NOUVEAU : Si le texte est trop court (< 20 caractères), on tente l'OCR
+                    if pageText.count < 20 {
+                        print("🔍 [OCR] Page \(i + 1) semble scannée, lancement de l'OCR...")
+                        
+                        // Rendre la page en image haute résolution pour un meilleur OCR
+                        let scale: CGFloat = 2.0
+                        let pageRect = page.bounds(for: .mediaBox)
+                        let targetSize = NSSize(width: pageRect.width * scale, height: pageRect.height * scale)
+                        let image = page.thumbnail(of: targetSize, for: .mediaBox)
+                        
+                        if let tiff = image.tiffRepresentation,
+                           let bitmap = NSBitmapImageRep(data: tiff),
+                           let cgImage = bitmap.cgImage {
+                            do {
+                                let ocrText = try await OCRService.recognizeText(in: cgImage)
+                                pageText = ocrText
+                                print("✅ [OCR] Page \(i + 1) : \(ocrText.count) caractères extraits.")
+                            } catch {
+                                print("❌ [OCR] Erreur page \(i + 1) : \(error.localizedDescription)")
+                            }
+                        }
+                    }
+                    
+                    if !pageText.isEmpty {
+                        fullText += pageText + "\n\n"
+                    }
                 }
+                
                 let ratio = Double(i + 1) / Double(pageCount)
                 try await sleepToReach(ratio: ratio, startTime: startTime)
                 progress(ratio)
             }
             progress(1.0)
+            
+            if fullText.isEmpty {
+                throw AttachmentError.pdfExtractionFailed(name)
+            }
+            
             return [LoadedAttachment(data: Data(), kind: .pdf(text: fullText))]
         }
         
-        // Lecture par blocs
+        // MARK: - Lecture par blocs (image ou texte)
         guard let handle = try? FileHandle(forReadingFrom: url) else {
             throw AttachmentError.unreadable(name)
         }
@@ -92,11 +120,11 @@ enum AttachmentLoader {
         return [LoadedAttachment(data: data, kind: isImage ? .image : .text)]
     }
     
-    static func loadDirectoryContents(url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> [LoadedAttachment] {
+    // MARK: - Chargement récursif d'un dossier
+    private static func loadDirectory(url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> [LoadedAttachment] {
         let fileManager = FileManager.default
         var attachments: [LoadedAttachment] = []
         
-        // Récupérer tout le contenu récursivement
         guard let enumerator = fileManager.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey]) else {
             throw AttachmentError.unreadable(url.lastPathComponent)
         }
@@ -107,23 +135,15 @@ enum AttachmentLoader {
         for (index, fileURL) in allFiles.enumerated() {
             try Task.checkCancellation()
             
-            // On ignore les dossiers (on ne traite que les fichiers)
             var isDir: ObjCBool = false
             guard fileManager.fileExists(atPath: fileURL.path, isDirectory: &isDir), !isDir.boolValue else { continue }
             
-            // Les types non pris en charge sont ignorés ; les autres erreurs sont remontées.
-            if let validationError = AttachmentValidator.validateAccessibleURL(fileURL) {
-                if case .unsupportedType = validationError {
-                    continue
+            if AttachmentValidator.validate(fileURL) == nil {
+                if let loaded = try? await load(url: fileURL, progress: { _ in }) {
+                    attachments.append(contentsOf: loaded)
                 }
-                throw validationError
-            } else {
-                // Report progress for the directory as a whole.
-                let loaded = try await loadFile(url: fileURL, progress: { _ in })
-                attachments.append(contentsOf: loaded)
             }
             
-            // Mise à jour de la progression globale
             let ratio = Double(index + 1) / totalFiles
             progress(ratio)
         }

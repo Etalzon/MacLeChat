@@ -241,6 +241,7 @@ struct ChatView: View {
             isGenerating: messageViewModel.loading == .generate,
             isLastMessage: isLast,
             searchText: chatViewModel.searchText,
+            messageId: message.id, // ✅ NOUVEAU : On passe l'ID
             copyAction: self.copyAction,
             regenerateAction: self.regenerateAction
         )
@@ -602,8 +603,15 @@ struct ChatView: View {
                 if let existingPrompt = finalPromptForAI { finalPromptForAI = existingPrompt + "\n\n---\n\n" + filesString } else { finalPromptForAI = filesString }
             }
             
+            // ✅ MODIFIÉ : Ajout de la consigne stricte pour citer les sources
             if let webContext = webSearchContext {
-                if let existingPrompt = finalPromptForAI { finalPromptForAI = existingPrompt + webContext } else { finalPromptForAI = webContext }
+                let citationInstruction = "\n\n---\nIMPORTANT : À la fin de ta réponse, liste impérativement les sources que tu as utilisées. Formate chaque source sous forme de lien Markdown cliquable, par exemple : [Titre de la source](URL).\n"
+                
+                if let existingPrompt = finalPromptForAI {
+                    finalPromptForAI = existingPrompt + webContext + citationInstruction
+                } else {
+                    finalPromptForAI = webContext + citationInstruction
+                }
             }
             
             if let existingPrompt = finalPromptForAI { finalPromptForAI = existingPrompt + "\n\n---\nMa question : \(currentPrompt)" }

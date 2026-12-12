@@ -1,5 +1,3 @@
-
----
 # 🐱 MacLeChat
 
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-blue)
@@ -18,14 +16,16 @@ Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
 - **Chat avec Ollama** : Dialoguez avec vos modèles locaux (`llama3`, `qwen`, `gemma`, etc.) sans aucune connexion internet.
 - **Génération d'images (Mirage)** : Générez des images en local via des modèles de diffusion au format `.gguf` (Z-Image-Turbo, Flux, SDXL, etc.).
 - **Personas (Rôles)** : Utilisez des rôles pré-définis (Développeur, Écrivain, Plan de développement) avec leurs propres prompts système.
-- **Recherche Web** : Enrichissez les réponses de l'IA avec une recherche DuckDuckGo (activable/désactivable par conversation).
+- **Recherche Web** : Enrichissez les réponses de l'IA avec une recherche DuckDuckGo (activable/désactivable par conversation) et des citations de sources cliquables.
 - **Dictée vocale** : Utilisez le microphone pour dicter vos messages.
+- **Synthèse vocale (TTS)** : Écoutez les réponses de l'IA à voix haute grâce au bouton haut-parleur.
 
 ### 📂 Gestion et Organisation
 - **Dossiers et Tags** : Organisez vos conversations dans des dossiers pour garder une barre latérale propre.
 - **Recherche dans l'historique** : Retrouvez vos messages avec surbrillance des résultats.
 - **Continuer avec Résumé** : Créez un nouveau chat à partir d'un résumé de la conversation pour économiser des tokens.
 - **Pièces jointes** : Glissez-déposez des images, des fichiers texte, des PDF ou des dossiers entiers pour les analyser.
+- **Support OCR** : Les PDF scannés (images) sont automatiquement lus via le framework Vision d'Apple.
 
 ### 🎨 Interface et Confort
 - **Thème personnalisé** : Choisissez votre couleur d'accentuation et forcez le mode sombre, clair ou automatique.
@@ -37,7 +37,11 @@ Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
 
 ## 📸 Captures d'écran
 
-> **À compléter** : Ajoutez ici des captures d'écran de l'application pour illustrer l'interface de chat, le panneau de génération d'images et le panneau de préférences.
+*(Ajoutez ici vos captures d'écran)*
+
+| Écran de Chat | Génération d'images | Préférences |
+| :---: | :---: | :---: |
+| *[Insérer image]* | *[Insérer image]* | *[Insérer image]* |
 
 ---
 
@@ -72,7 +76,7 @@ Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
 ### Génération d'images (Mirage)
 Pour que la génération d'images fonctionne, vous devez fournir les modèles de diffusion à l'application.
 Par défaut, l'application cherche les fichiers dans le dossier :
-```
+```text
 /Volumes/Samsung 1T/OllaModel
 ```
 *(Vous pouvez modifier ce chemin dans `Services/ImageGenerator.swift`)*.
@@ -81,6 +85,9 @@ Les fichiers attendus sont :
 - Un **modèle de diffusion** (ex: `z-image-turbo-Q3_K_M.gguf`)
 - Un **VAE** (ex: `ae.safetensors`)
 - Un **encodeur de texte** (ex: `Qwen3-4B-Instruct-2507-Q4_K_M.gguf`)
+
+### Serveur Ollama distant (Optionnel)
+Par défaut, MacLeChat se connecte à `http://localhost:11434`. Si vous souhaitez utiliser un serveur Ollama distant (par exemple, un Mac Mini sur votre réseau local), vous pouvez changer l'adresse de l'hôte dans les préférences de chaque conversation.
 
 ---
 
@@ -101,7 +108,7 @@ MacLeChat/
 ├── Extensions/         # Extensions (Color, Defaults, etc.)
 ├── Models/             # Modèles de données (Chat, Message, Persona)
 ├── Services/           # Services externes (Mirage, DuckDuckGo)
-├── Utils/              # Utilitaires (Export PDF, Speech, etc.)
+├── Utils/              # Utilitaires (Export PDF, Speech, OCR, etc.)
 ├── ViewModels/         # Logique métier (ChatViewModel, MessageViewModel)
 └── Views/              # Interface utilisateur (SwiftUI)
     ├── Chats/          # Vues de chat et préférences
@@ -122,6 +129,7 @@ MacLeChat/
 | **Highlightr** | Coloration syntaxique du code |
 | **KeyboardShortcuts** | Gestion des raccourcis globaux |
 | **Defaults** | Gestion des préférences |
+| **Vision** | OCR pour les PDF scannés |
 
 ---
 
@@ -135,6 +143,19 @@ R : Vérifiez que votre disque contenant les modèles est bien monté à l'empla
 
 **Q : Puis-je utiliser MacLeChat sans internet ?**
 R : Oui, à 100%. Seule la fonction "Recherche Web" (si activée) nécessite une connexion internet.
+
+---
+
+## 🗺️ Roadmap
+
+- [x] Chat avec Ollama
+- [x] Génération d'images locale (Mirage)
+- [x] Export multi-format (MD, TXT, PDF)
+- [x] Synthèse vocale et dictée
+- [x] OCR pour les PDF scannés
+- [ ] Bibliothèque de prompts pré-enregistrés
+- [ ] Galerie d'images générées
+- [ ] Support des Tags colorés dans la sidebar
 
 ---
 
@@ -165,23 +186,3 @@ Ce projet est sous licence **MIT** (héritée du projet original Ollamac).
 
 - **Kevin Hermawan** pour le projet original [Ollamac](https://github.com/kevinhermawan/Ollamac).
 - **Haplo** pour le moteur de génération d'images [Mirage](https://github.com/haplollc/Mirage).
-
----
-
-## 📝 À compléter
-
-Voici les éléments qui pourraient être ajoutés au README pour le rendre encore plus complet :
-- [ ] **Captures d'écran** : Ajouter des images de l'interface (Chat, Génération d'images, Préférences).
-- [ ] **Démonstration Vidéo** : Un lien vers une courte vidéo ou un GIF animé montrant l'application en action.
-- [ ] **Configuration avancée** : Détail sur la façon de configurer un serveur Ollama distant (si supporté).
-- [ ] **Roadmap** : Lister les fonctionnalités prévues pour les prochaines versions.
-
----
-
-### 📊 Résumé des principales améliorations apportées
-
-1. **Structure professionnelle** : Ajout de badges (Shields.io), d'une table des matières implicite via les titres (`##`), et des sections standards GitHub (Prérequis, Installation, Utilisation, Contribution, Licence, Remerciements).
-2. **Mise en page Markdown** : Utilisation de tableaux pour les technologies, de listes à puces pour les fonctionnalités, et de blocs de code avec coloration syntaxique (`bash`, `text`).
-3. **Ton et clarté** : Réécriture des phrases pour un ton plus direct et professionnel. Les fonctionnalités ont été regroupées par thèmes (IA, Gestion, Interface) pour une meilleure lisibilité.
-4. **Section "À compléter"** : Ajout d'une section dédiée pour signaler les éléments manquants (captures d'écran, roadmap) sans inventer d'informations.
-5. **Corrections** : Uniformisation des termes techniques (ex: "Mirage" pour la génération d'images, "Ollama" pour le chat) et correction de la structure du projet pour refléter l'architecture actuelle.
