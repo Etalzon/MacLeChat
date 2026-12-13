@@ -268,6 +268,7 @@ struct ChatPreferencesView: View {
                                 Text("4096").tag(4096)
                                 Text("8192").tag(8192)
                                 Text("16384").tag(16384)
+                                Text("32768").tag(32768) // ✅ NOUVEAU
                             }
                             .pickerStyle(.segmented)
                             Text("C'est la mémoire de l'IA. (Plus c'est haut, plus elle se souvient du début de la conversation).")

@@ -83,12 +83,11 @@ struct ChatView: View {
                     if !isAtBottom {
                         Button(action: {
                             if let proxy = scrollProxy {
-                                withAnimation {
-                                    proxy.scrollTo("BOTTOM_SENTINEL", anchor: .bottom)
-                                }
+                                scrollToBottom(proxy: proxy, animated: true) // ✅ Animation uniquement sur le clic
                                 isAtBottom = true
                             }
                         }) {
+                            // ...
                             Image(systemName: "arrow.down.circle.fill")
                                 .font(.system(size: 32))
                                 .foregroundStyle(.white, Color.accentColor)
@@ -107,20 +106,23 @@ struct ChatView: View {
             }
             .onAppear { self.scrollProxy = proxy }
             .onChange(of: chatViewModel.activeChat?.id, initial: true) { self.onActiveChatChanged() }
+            
             .onChange(of: messageViewModel.tempResponse) {
                 if let proxy = scrollProxy, isAtBottom {
-                    scrollToBottom(proxy: proxy)
+                    scrollToBottom(proxy: proxy, animated: false) // ✅ Pas d'animation ici
                 }
             }
             .onChange(of: messageViewModel.messages.count) {
                 if let proxy = scrollProxy {
-                    scrollToBottom(proxy: proxy)
+                    scrollToBottom(proxy: proxy, animated: false) // ✅ Pas d'animation ici
                 }
             }
+            
             .onChange(of: colorScheme, initial: true) { codeHighlighter.colorScheme = colorScheme }
             .onChange(of: fontSize, initial: true) { codeHighlighter.fontSize = fontSize }
             .onChange(of: codeHighlightingEnabled, initial: true) { codeHighlighter.enabled = codeHighlightingEnabled }
         }
+        
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             for provider in providers {
                 _ = provider.loadObject(ofClass: URL.self) { url, error in
@@ -670,12 +672,16 @@ struct ChatView: View {
         return URL(string: host)
     }
 
-    private func scrollToBottom(proxy: ScrollViewProxy) {
+    private func scrollToBottom(proxy: ScrollViewProxy, animated: Bool = true) {
         guard !messageViewModel.messages.isEmpty else { return }
-        DispatchQueue.main.async {
+        
+        if animated {
             withAnimation {
                 proxy.scrollTo("BOTTOM_SENTINEL", anchor: .bottom)
             }
+        } else {
+            // ✅ CORRECTION : Scroll instantané pour éviter le rebond pendant l'écriture
+            proxy.scrollTo("BOTTOM_SENTINEL", anchor: .bottom)
         }
     }
 }
