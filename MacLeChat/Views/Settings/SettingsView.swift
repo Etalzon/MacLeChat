@@ -1,5 +1,4 @@
-// Views/Settings/Subviews/SettingsView.swift
-
+/// Views/Settings/Subviews/SettingsView.swift
 
 import SwiftUI
 
@@ -12,9 +11,10 @@ struct SettingsView: View {
                         Label("Général", systemImage: "gearshape")
                     }
                 
+                // ✅ MODIFIÉ : L'onglet est renommé en "Apparence"
                 ExperimentalView()
                     .tabItem {
-                        Label("Expérimental", systemImage: "testtube.2")
+                        Label("Apparence", systemImage: "paintpalette")
                     }
             }
         }
