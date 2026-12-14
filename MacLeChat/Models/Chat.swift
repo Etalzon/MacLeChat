@@ -1,4 +1,4 @@
-// Models/Chat.swift
+/// Models/Chat.swift
 
 import Defaults
 import Foundation
@@ -23,6 +23,9 @@ final class Chat: Identifiable {
     var isWebSearchEnabled: Bool = true
     var isVerboseModeEnabled: Bool = false
     
+    // ✅ NOUVEAU : Tags colorés (liste des noms de tags associés au chat)
+    var tags: [String] = []
+    
     var createdAt: Date = Date.now
     var modifiedAt: Date = Date.now
     
@@ -36,7 +39,6 @@ final class Chat: Identifiable {
         self.systemPrompt = nil
         self.personaID = Defaults[.defaultPersonaID]
         
-        /// ✅ MODIFIÉ : Utilise les Defaults au lieu de valeurs codées en dur
         self.temperature = Defaults[.defaultTemperature]
         self.topP = Defaults[.defaultTopP]
         self.topK = Defaults[.defaultTopK]

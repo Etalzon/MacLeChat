@@ -296,6 +296,57 @@ final class ChatViewModel {
             UserDefaults.standard.set(trimmed, forKey: key)
         }
     }
+    
+    // MARK: - Gestion des Tags
+
+    // ✅ NOUVEAU : Filtre de tag actif dans la sidebar (nil = aucun filtre)
+    var activeTagFilter: String? = nil
+
+    // ✅ NOUVEAU : Liste des définitions de tags (depuis Defaults)
+    var tagDefinitions: [TagDefinition] {
+        get { Defaults[.tagDefinitions] }
+        set { Defaults[.tagDefinitions] = newValue }
+    }
+
+    // ✅ NOUVEAU : Créer un nouveau tag
+    func createTag(name: String, colorHex: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        guard !tagDefinitions.contains(where: { $0.name.lowercased() == trimmed.lowercased() }) else { return }
+        var defs = tagDefinitions
+        defs.append(TagDefinition(name: trimmed, colorHex: colorHex))
+        tagDefinitions = defs
+    }
+
+    // ✅ NOUVEAU : Supprimer un tag (et le retirer de tous les chats)
+    func deleteTag(name: String) {
+        tagDefinitions.removeAll { $0.name == name }
+        for chat in chats where chat.tags.contains(name) {
+            chat.tags.removeAll { $0 == name }
+        }
+        if activeTagFilter == name { activeTagFilter = nil }
+        try? modelContext.save()
+    }
+
+    // ✅ NOUVEAU : Assigner un tag à un chat
+    func addTag(name: String, to chat: Chat) {
+        guard !chat.tags.contains(name) else { return }
+        chat.tags.append(name)
+        chat.modifiedAt = .now
+        try? modelContext.save()
+    }
+
+    // ✅ NOUVEAU : Retirer un tag d'un chat
+    func removeTag(name: String, from chat: Chat) {
+        chat.tags.removeAll { $0 == name }
+        chat.modifiedAt = .now
+        try? modelContext.save()
+    }
+
+    // ✅ NOUVEAU : Récupérer la définition (couleur) d'un tag
+    func tagDefinition(for name: String) -> TagDefinition? {
+        tagDefinitions.first { $0.name == name }
+    }
 }
 
 enum ChatViewModelLoading { case load, fetchModels }

@@ -11,10 +11,15 @@ struct SettingsView: View {
                         Label("Général", systemImage: "gearshape")
                     }
                 
-                // ✅ MODIFIÉ : L'onglet est renommé en "Apparence"
                 ExperimentalView()
                     .tabItem {
                         Label("Apparence", systemImage: "paintpalette")
+                    }
+                
+                // ✅ NOUVEAU : Onglet Prompts
+                PromptsSettingsView()
+                    .tabItem {
+                        Label("Prompts", systemImage: "text.bubble")
                     }
             }
         }

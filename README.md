@@ -35,14 +35,19 @@ Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
 
 ---
 
-## 📸 Captures d'écran
+## ## 📸 Captures d'écran
 
-*(Ajoutez ici vos captures d'écran)*
+| 💬 Écran de chat | 🎨 Génération d'images |
+| :---: | :---: |
+| ![Chat](assets/screenshots/chat.png) | ![Génération d'images](assets/screenshots/generation-image.png) |
 
-| Écran de Chat | Génération d'images | Préférences |
-| :---: | :---: | :---: |
-| *[Insérer image]* | *[Insérer image]* | *[Insérer image]* |
+| ⚙️ Préférences | 🖼️ Galerie d'images |
+| :---: | :---: |
+| ![Préférences](assets/screenshots/preferences.png) | ![Galerie](assets/screenshots/galerie.png) |
 
+| ✨ Bibliothèque de prompts | 📤 Export multi-format |
+| :---: | :---: |
+| ![Prompts](assets/screenshots/prompts-chips.png) | ![Export](assets/screenshots/export.png) | |
 ---
 
 ## 🚀 Prérequis
@@ -153,9 +158,9 @@ R : Oui, à 100%. Seule la fonction "Recherche Web" (si activée) nécessite une
 - [x] Export multi-format (MD, TXT, PDF)
 - [x] Synthèse vocale et dictée
 - [x] OCR pour les PDF scannés
-- [ ] Bibliothèque de prompts pré-enregistrés
-- [ ] Galerie d'images générées
-- [ ] Support des Tags colorés dans la sidebar
+- [x] Bibliothèque de prompts pré-enregistrés
+- [x] Galerie d'images générées
+- [x] Support des Tags colorés dans la sidebar
 
 ---
 

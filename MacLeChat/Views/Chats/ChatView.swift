@@ -1,4 +1,4 @@
-/// Views/Chats/Subviews/ChatView.swift
+// Views/Chats/Subviews/ChatView.swift
 
 import Defaults
 @preconcurrency import OllamaKit
@@ -16,6 +16,7 @@ struct ChatView: View {
 
     @Default(.codeHighlightingEnabled) private var codeHighlightingEnabled
     @Default(.fontSize) private var fontSize
+    @Default(.promptDefinitions) private var promptDefinitions
 
     @State private var ollamaKit: OllamaKit
     @State private var prompt: String = ""
@@ -39,7 +40,6 @@ struct ChatView: View {
     
     private static let unavailableBaseURL = URL(fileURLWithPath: "/")
 
-    // ✅ NOUVEAU : Enum pour les formats d'export
     enum ExportFormat: String {
         case markdown = "md"
         case txt = "txt"
@@ -83,11 +83,10 @@ struct ChatView: View {
                     if !isAtBottom {
                         Button(action: {
                             if let proxy = scrollProxy {
-                                scrollToBottom(proxy: proxy, animated: true) // ✅ Animation uniquement sur le clic
+                                scrollToBottom(proxy: proxy, animated: true)
                                 isAtBottom = true
                             }
                         }) {
-                            // ...
                             Image(systemName: "arrow.down.circle.fill")
                                 .font(.system(size: 32))
                                 .foregroundStyle(.white, Color.accentColor)
@@ -106,23 +105,20 @@ struct ChatView: View {
             }
             .onAppear { self.scrollProxy = proxy }
             .onChange(of: chatViewModel.activeChat?.id, initial: true) { self.onActiveChatChanged() }
-            
             .onChange(of: messageViewModel.tempResponse) {
                 if let proxy = scrollProxy, isAtBottom {
-                    scrollToBottom(proxy: proxy, animated: false) // ✅ Pas d'animation ici
+                    scrollToBottom(proxy: proxy, animated: false)
                 }
             }
             .onChange(of: messageViewModel.messages.count) {
                 if let proxy = scrollProxy {
-                    scrollToBottom(proxy: proxy, animated: false) // ✅ Pas d'animation ici
+                    scrollToBottom(proxy: proxy, animated: false)
                 }
             }
-            
             .onChange(of: colorScheme, initial: true) { codeHighlighter.colorScheme = colorScheme }
             .onChange(of: fontSize, initial: true) { codeHighlighter.fontSize = fontSize }
             .onChange(of: codeHighlightingEnabled, initial: true) { codeHighlighter.enabled = codeHighlightingEnabled }
         }
-        
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             for provider in providers {
                 _ = provider.loadObject(ofClass: URL.self) { url, error in
@@ -153,7 +149,6 @@ struct ChatView: View {
         .navigationTitle(chatViewModel.activeChat?.name ?? "MacLeChat")
         .navigationSubtitle(chatViewModel.activeChat?.model ?? "Aucun modèle sélectionné")
         .toolbar {
-            // ✅ MODIFIÉ : Menu déroulant pour les 3 formats d'export
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Markdown (.md)") { exportConversation(format: .markdown) }
@@ -203,7 +198,6 @@ struct ChatView: View {
                 Text(errorMessage)
             }
         }
-        // ✅ MODIFIÉ : Titre de l'alerte d'export
         .alert("Erreur d'export", isPresented: Binding(
             get: { exportError != nil },
             set: { if !$0 { exportError = nil } }
@@ -243,7 +237,7 @@ struct ChatView: View {
             isGenerating: messageViewModel.loading == .generate,
             isLastMessage: isLast,
             searchText: chatViewModel.searchText,
-            messageId: message.id, // ✅ NOUVEAU : On passe l'ID
+            messageId: message.id,
             copyAction: self.copyAction,
             regenerateAction: self.regenerateAction
         )
@@ -251,9 +245,40 @@ struct ChatView: View {
         .if(isLast) { view in view.padding(.bottom) }
     }
     
+    // ✅ NOUVEAU : Chips des prompts
+    @ViewBuilder
+    private var promptChipsRow: some View {
+        if !promptDefinitions.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(promptDefinitions) { prompt in
+                        Button(action: { applyPrompt(prompt) }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: prompt.icon)
+                                    .font(.system(size: 11))
+                                Text(prompt.name)
+                                    .font(.system(size: 12, weight: .medium))
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.accentColor.opacity(0.18))
+                            .foregroundStyle(Color.accentColor)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 5)
+            }
+        }
+    }
+    
     @ViewBuilder
     private var composerView: some View {
         VStack {
+            // ✅ NOUVEAU : Chips de prompts en haut
+            promptChipsRow
+            
             HStack(alignment: .bottom) {
                 // Bouton Fichier
                 Button(action: { isFileImporterPresented = true }) {
@@ -449,7 +474,7 @@ struct ChatView: View {
             self.chatViewModel.fetchModels(self.ollamaKit)
         }
         if let scrollProxy {
-            scrollToBottom(proxy: scrollProxy)
+            scrollToBottom(proxy: scrollProxy, animated: false)
         }
     }
     
@@ -458,7 +483,18 @@ struct ChatView: View {
         NSPasteboard.general.setString(content, forType: .string)
     }
 
-    // ✅ NOUVELLE FONCTION : Export multi-formats
+    // ✅ NOUVEAU : Insère le prompt dans le champ
+    private func applyPrompt(_ prompt: PromptDefinition) {
+        if self.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            self.prompt = prompt.content
+        } else {
+            self.prompt = prompt.content + self.prompt
+        }
+        DispatchQueue.main.async {
+            isFocused = true
+        }
+    }
+
     private func exportConversation(format: ExportFormat) {
         guard let chat = chatViewModel.activeChat else { return }
         
@@ -605,7 +641,7 @@ struct ChatView: View {
                 if let existingPrompt = finalPromptForAI { finalPromptForAI = existingPrompt + "\n\n---\n\n" + filesString } else { finalPromptForAI = filesString }
             }
             
-            // ✅ MODIFIÉ : Ajout de la consigne stricte pour citer les sources
+            // ✅ Consigne stricte pour citer les sources
             if let webContext = webSearchContext {
                 let citationInstruction = "\n\n---\nIMPORTANT : À la fin de ta réponse, liste impérativement les sources que tu as utilisées. Formate chaque source sous forme de lien Markdown cliquable, par exemple : [Titre de la source](URL).\n"
                 
@@ -680,7 +716,6 @@ struct ChatView: View {
                 proxy.scrollTo("BOTTOM_SENTINEL", anchor: .bottom)
             }
         } else {
-            // ✅ CORRECTION : Scroll instantané pour éviter le rebond pendant l'écriture
             proxy.scrollTo("BOTTOM_SENTINEL", anchor: .bottom)
         }
     }

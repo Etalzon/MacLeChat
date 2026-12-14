@@ -1,4 +1,4 @@
-// Views/Sidebar/SidebarView.swift
+/// Views/Sidebar/SidebarView.swift
 
 import Defaults
 import SwiftUI
@@ -12,11 +12,21 @@ struct SidebarView: View {
     @State private var isSearchVisible: Bool = false
     @FocusState private var isSearchFocused: Bool
     
+    // ✅ État pour la création de tag
+    @State private var isNewTagPresented: Bool = false
+    @State private var newTagName: String = ""
+    @State private var newTagColorHex: String = TagDefinition.defaultColors.first ?? "#FF3B30"
+    @State private var isGalleryPresented: Bool = false
+    
     private func matchesSearch(_ chat: Chat) -> Bool {
+        if let activeTag = chatViewModel.activeTagFilter {
+            guard chat.tags.contains(activeTag) else { return false }
+        }
         guard !chatViewModel.searchText.isEmpty else { return true }
         let query = chatViewModel.searchText.lowercased()
         if chat.name.lowercased().contains(query) { return true }
         if let folder = chat.folderName, folder.lowercased().contains(query) { return true }
+        if chat.tags.contains(where: { $0.lowercased().contains(query) }) { return true }
         for message in chat.messages {
             if message.prompt.lowercased().contains(query) { return true }
             if let response = message.response, response.lowercased().contains(query) { return true }
@@ -45,7 +55,7 @@ struct SidebarView: View {
     }
     
     private var isEmptySearchResult: Bool {
-        guard !chatViewModel.searchText.isEmpty else { return false }
+        guard !chatViewModel.searchText.isEmpty || chatViewModel.activeTagFilter != nil else { return false }
         return !chatViewModel.chats.contains(where: { matchesSearch($0) })
     }
     
@@ -104,12 +114,49 @@ struct SidebarView: View {
                 .keyboardShortcut("f", modifiers: .command)
             }
             
+            ToolbarItem(placement: .automatic) {
+                Button(action: {
+                    isGalleryPresented = true
+                }) {
+                    Image(systemName: "photo.on.rectangle.angled")
+                }
+                .help("Galerie d'images")
+            }
+            
+            // ✅ ICÔNE CORRIGÉE : tag.fill au lieu de tag.badge.plus
+            ToolbarItem(placement: .automatic) {
+                Button(action: {
+                    newTagName = ""
+                    newTagColorHex = TagDefinition.defaultColors.randomElement() ?? "#FF3B30"
+                    isNewTagPresented = true
+                }) {
+                    Image(systemName: "tag.fill")
+                }
+                .help("Nouveau tag")
+            }
+            
             SidebarToolbarContent {
                 chatViewModel.create(model: Defaults[.defaultModel])
             } addFolderAction: {
                 chatViewModel.addFolder()
             }
         }
+        // ✅ NOUVEAU : Sheet pour créer un tag (avec ColorPicker)
+        .sheet(isPresented: $isNewTagPresented) {
+            NewTagSheet(
+                isPresented: $isNewTagPresented,
+                name: $newTagName,
+                colorHex: $newTagColorHex
+            ) {
+                chatViewModel.createTag(name: newTagName, colorHex: newTagColorHex)
+            }
+        }
+        
+        // ✅ NOUVEAU : Sheet pour la galerie d'images
+        .sheet(isPresented: $isGalleryPresented) {
+            ImageGalleryView()
+        }
+        
         .alert(chatViewModel.folderNameBeingRenamed == nil ? "Nouveau dossier" : "Renommer le dossier", isPresented: $chatViewModelBindable.isFolderNamePresented) {
             TextField("Nom du dossier", text: $chatViewModelBindable.folderNameTemp)
             Button("Annuler", role: .cancel, action: {})
@@ -198,11 +245,53 @@ struct SidebarView: View {
     
     @ViewBuilder
     private var listContent: some View {
+        // ✅ Section des tags
+        if !chatViewModel.tagDefinitions.isEmpty {
+            Section("Tags") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(chatViewModel.tagDefinitions) { tag in
+                            Button(action: {
+                                if chatViewModel.activeTagFilter == tag.name {
+                                    chatViewModel.activeTagFilter = nil
+                                } else {
+                                    chatViewModel.activeTagFilter = tag.name
+                                }
+                            }) {
+                                Text(tag.name)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        chatViewModel.activeTagFilter == tag.name
+                                            ? Color(hex: tag.colorHex)
+                                            : Color(hex: tag.colorHex).opacity(0.2)
+                                    )
+                                    .foregroundStyle(
+                                        chatViewModel.activeTagFilter == tag.name
+                                            ? .white
+                                            : Color(hex: tag.colorHex)
+                                    )
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("Supprimer ce tag", role: .destructive) {
+                                    chatViewModel.deleteTag(name: tag.name)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        
         if isEmptySearchResult {
             Section {
                 VStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
-                    Text("Aucun résultat pour « \(chatViewModel.searchText) »").font(.callout).foregroundStyle(.secondary)
+                    Text("Aucun résultat").font(.callout).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
@@ -210,10 +299,10 @@ struct SidebarView: View {
         } else {
             ForEach(chatViewModel.folders, id: \.self) { folderName in
                 let chats = folderChats(in: folderName)
-                if chatViewModel.searchText.isEmpty || !chats.isEmpty {
+                if chatViewModel.searchText.isEmpty && chatViewModel.activeTagFilter == nil || !chats.isEmpty {
                     Section {
                         ForEach(chats) { chat in chatRow(chat) }
-                        if chats.isEmpty && chatViewModel.searchText.isEmpty {
+                        if chats.isEmpty && chatViewModel.searchText.isEmpty && chatViewModel.activeTagFilter == nil {
                             Text("Dossier vide").font(.caption).foregroundStyle(.secondary).padding(.leading, 8)
                         }
                     } header: {
@@ -262,6 +351,27 @@ struct SidebarView: View {
                     Button(folder) { chatViewModel.moveChat(chat: chat, to: folder) }
                 }
             }
+            // ✅ Menu des tags pour ce chat
+            if !chatViewModel.tagDefinitions.isEmpty {
+                Menu("Tags") {
+                    ForEach(chatViewModel.tagDefinitions) { tag in
+                        Button {
+                            if chat.tags.contains(tag.name) {
+                                chatViewModel.removeTag(name: tag.name, from: chat)
+                            } else {
+                                chatViewModel.addTag(name: tag.name, to: chat)
+                            }
+                        } label: {
+                            HStack {
+                                Text(tag.name)
+                                if chat.tags.contains(tag.name) {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             Divider()
             Button("Renommer") {
                 chatViewModel.selectedChats = [chat]
@@ -273,5 +383,59 @@ struct SidebarView: View {
                 chatViewModel.isDeleteConfirmationPresented = true
             }
         }
+    }
+}
+
+// ✅ NOUVEAU : Feuille de création de tag avec ColorPicker natif
+struct NewTagSheet: View {
+    @Binding var isPresented: Bool
+    @Binding var name: String
+    @Binding var colorHex: String
+    let onCreate: () -> Void
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Nouveau tag")
+                .font(.headline)
+            
+            Text("Choisissez un nom et une couleur.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            
+            TextField("Nom du tag", text: $name)
+                .textFieldStyle(.roundedBorder)
+            
+            HStack {
+                Text("Couleur")
+                Spacer()
+                ColorPicker("", selection: Binding(
+                    get: { Color(hex: colorHex) },
+                    set: { newColor in
+                        if let hex = newColor.toHex() {
+                            colorHex = hex
+                        }
+                    }
+                ))
+                .labelsHidden()
+            }
+            
+            HStack {
+                Button("Annuler") {
+                    isPresented = false
+                }
+                .keyboardShortcut(.cancelAction)
+                
+                Spacer()
+                
+                Button("Créer") {
+                    onCreate()
+                    isPresented = false
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 320)
     }
 }
