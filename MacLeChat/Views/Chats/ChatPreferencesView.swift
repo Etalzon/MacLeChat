@@ -49,19 +49,6 @@ struct ChatPreferencesView: View {
                             diffusionFolderView
                         }
                         
-                        // ✅ Gestion des modèles visibles
-                        DisclosureGroup("Gérer les modèles visibles") {
-                            ForEach(chatViewModel.allDiffusionModels, id: \.self) { model in
-                                Toggle(model, isOn: Binding(
-                                    get: { !chatViewModel.isDiffusionModelHidden(model) },
-                                    set: { _ in chatViewModel.toggleDiffusionModel(model) }
-                                ))
-                                .font(.caption)
-                                .toggleStyle(.checkbox)
-                            }
-                        }
-                        .font(.caption)
-                        
                         // Résolution
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
