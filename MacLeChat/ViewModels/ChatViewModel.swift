@@ -1,4 +1,4 @@
-// ViewModels/ChatViewModel.swift
+/// ViewModels/ChatViewModel.swift
 
 import Defaults
 import Foundation
@@ -92,11 +92,13 @@ final class ChatViewModel {
         let fm = FileManager.default
         
         if let files = try? fm.contentsOfDirectory(atPath: modelDir) {
-            let found = files.filter { $0.hasSuffix(".gguf") && !$0.lowercased().contains("qwen") }.sorted()
+            let found = files.filter { file in
+                guard file.hasSuffix(".gguf") else { return false }
+                // On exclut uniquement l'encodeur de texte connu, pas tous les "qwen*"
+                return !file.lowercased().contains("qwen3-4b-instruct")
+            }.sorted()
             self.diffusionModels = found.isEmpty ? ["z-image-turbo-Q3_K_M.gguf"] : found
         } else {
-            // Si on ne peut pas lire le dossier (Sandbox ou disque non monté),
-            // on force l'affichage du modèle qu'on a déjà téléchargé.
             self.diffusionModels = ["z-image-turbo-Q3_K_M.gguf"]
         }
     }

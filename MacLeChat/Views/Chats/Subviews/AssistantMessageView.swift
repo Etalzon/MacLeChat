@@ -50,9 +50,16 @@ struct AssistantMessageView: View {
             } else {
                 Markdown(content)
                     .markdownTheme(
-                        Theme.macLeChat.text {
-                            FontProperties(size: CGFloat(fontSize))
-                        }
+                        Theme.macLeChat
+                            .text {
+                                FontProperties(size: CGFloat(fontSize))
+                            }
+                        // ✅ Marges internes des cellules de tableau (retourne une View)
+                            .tableCell { configuration in
+                                configuration.label
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                            }
                     )
                     .markdownCodeSyntaxHighlighter(codeHighlighter)
                     .textSelection(.enabled)
