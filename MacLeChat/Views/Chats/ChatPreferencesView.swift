@@ -14,10 +14,8 @@ struct ChatPreferencesView: View {
     @State private var editingModelDescription: String? = nil
     @State private var descriptionDraft: String = ""
     
-    // ✅ Modèle de diffusion (Images) sélectionné
     @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
     
-    // ✅ Paramètres d'image
     @AppStorage("imageResolution") private var imageResolution: Int = 512
     @AppStorage("imageSteps") private var imageSteps: Int = 4
     @AppStorage("negativePrompt") private var negativePrompt: String = "low quality, blurry, bad anatomy, watermark, text"
@@ -50,6 +48,19 @@ struct ChatPreferencesView: View {
                             
                             diffusionFolderView
                         }
+                        
+                        // ✅ Gestion des modèles visibles
+                        DisclosureGroup("Gérer les modèles visibles") {
+                            ForEach(chatViewModel.allDiffusionModels, id: \.self) { model in
+                                Toggle(model, isOn: Binding(
+                                    get: { !chatViewModel.isDiffusionModelHidden(model) },
+                                    set: { _ in chatViewModel.toggleDiffusionModel(model) }
+                                ))
+                                .font(.caption)
+                                .toggleStyle(.checkbox)
+                            }
+                        }
+                        .font(.caption)
                         
                         // Résolution
                         VStack(alignment: .leading, spacing: 4) {
@@ -118,7 +129,6 @@ struct ChatPreferencesView: View {
                         Text("Gestion du modèle texte")
                             .font(.headline)
                         
-                        // ✅ Bouton "Continuer avec Résumé"
                         Button(action: {
                             Task { await chatViewModel.continueWithSummary(chat: chat, ollamaKit: ollamaKit) }
                         }) {
@@ -143,7 +153,6 @@ struct ChatPreferencesView: View {
                             .foregroundStyle(.secondary)
                             .padding(.bottom, 4)
                         
-                        // Modèle Texte
                         HStack(spacing: 8) {
                             ModelPickerView(selection: $chat.model, currentModel: chat.model)
                             modelBadgeView(for: chat.model)
@@ -268,7 +277,7 @@ struct ChatPreferencesView: View {
                                 Text("4096").tag(4096)
                                 Text("8192").tag(8192)
                                 Text("16384").tag(16384)
-                                Text("32768").tag(32768) // ✅ NOUVEAU
+                                Text("32768").tag(32768)
                             }
                             .pickerStyle(.segmented)
                             Text("C'est la mémoire de l'IA. (Plus c'est haut, plus elle se souvient du début de la conversation).")
@@ -318,6 +327,7 @@ struct ChatPreferencesView: View {
                 }
                 .padding()
             }
+            // ✅ CORRIGÉ : les modificateurs sont maintenant attachés au ScrollView, DANS le if let
             .alert("Description du modèle", isPresented: Binding(
                 get: { editingModelDescription != nil },
                 set: { if !$0 { editingModelDescription = nil } }
@@ -349,6 +359,8 @@ struct ChatPreferencesView: View {
             Text("Aucune conversation sélectionnée").foregroundStyle(.secondary)
         }
     }
+    
+    // MARK: - Helpers (déplacés DANS le struct)
     
     @ViewBuilder
     private var diffusionFolderView: some View {
@@ -436,63 +448,7 @@ struct ChatPreferencesView: View {
             .padding(.vertical, 4)
             .background(modelBadgeBackground(for: modelName), in: Capsule())
     }
-}
-
-struct ModelPickerView: View {
-    @Environment(ChatViewModel.self) private var chatViewModel
-
-    @Binding var selection: String
-    var currentModel: String
-
-    var body: some View {
-        Picker("Modèle sélectionné", selection: $selection) {
-            if chatViewModel.models.isEmpty {
-                let fallbackLabel = capabilityIcon(for: currentModel) + " " + currentModel
-                Text(fallbackLabel).tag(currentModel)
-            } else {
-                ForEach(chatViewModel.models, id: \.self) { model in
-                    let label = capabilityIcon(for: model) + " " + model
-                    Text(label).tag(model)
-                }
-            }
-        }
-        .labelsHidden()
-    }
-
-    private func capabilityIcon(for modelName: String) -> String {
-        isVisionModel(modelName) ? "💡🧾" : "🧾"
-    }
-
-    private func isVisionModel(_ name: String) -> Bool {
-        let lower = name.lowercased()
-        let visionPatterns = ["llava", "vision", "vl", "qwen3.5", "mimo", "minicpm-v", "pixtral", "gemma3", "moondream"]
-        return visionPatterns.contains { lower.contains($0) }
-    }
-}
-
-struct PersonaPickerView: View {
-    @Bindable var chat: Chat
-
-    var body: some View {
-        Picker("Rôle", selection: Binding(
-            get: { chat.personaID ?? "" },
-            set: { newValue in
-                chat.personaID = newValue
-                if let persona = ChatPersona(rawValue: newValue) {
-                    chat.systemPrompt = persona.systemPrompt
-                }
-            }
-        )) {
-            Text("Personnalisé").tag("")
-            ForEach(ChatPersona.allCases, id: \.rawValue) { persona in
-                Text(persona.title).tag(persona.rawValue)
-            }
-        }
-        .labelsHidden()
-    }
-}
-
-extension ChatPreferencesView {
+    
     @ViewBuilder
     private func modelDescriptionView(for modelName: String) -> some View {
         HStack(spacing: 6) {
@@ -537,5 +493,59 @@ extension ChatPreferencesView {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)
+    }
+}
+
+struct ModelPickerView: View {
+    @Environment(ChatViewModel.self) private var chatViewModel
+    
+    @Binding var selection: String
+    var currentModel: String
+    
+    var body: some View {
+        Picker("Modèle sélectionné", selection: $selection) {
+            if chatViewModel.models.isEmpty {
+                let fallbackLabel = capabilityIcon(for: currentModel) + " " + currentModel
+                Text(fallbackLabel).tag(currentModel)
+            } else {
+                ForEach(chatViewModel.models, id: \.self) { model in
+                    let label = capabilityIcon(for: model) + " " + model
+                    Text(label).tag(model)
+                }
+            }
+        }
+        .labelsHidden()
+    }
+    
+    private func capabilityIcon(for modelName: String) -> String {
+        isVisionModel(modelName) ? "💡🧾" : "🧾"
+    }
+    
+    private func isVisionModel(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        let visionPatterns = ["llava", "vision", "vl", "qwen3.5", "mimo", "minicpm-v", "pixtral", "gemma3", "moondream"]
+        return visionPatterns.contains { lower.contains($0) }
+    }
+}
+
+struct PersonaPickerView: View {
+    @Bindable var chat: Chat
+    
+    var body: some View {
+        Picker("Rôle", selection: Binding(
+            get: { chat.personaID ?? "" },
+            set: { newValue in
+                chat.personaID = newValue
+                if let persona = ChatPersona(rawValue: newValue) {
+                    chat.systemPrompt = persona.systemPrompt
+                }
+            }
+        )) {
+            Text("Personnalisé").tag("")
+            ForEach(ChatPersona.allCases, id: \.rawValue) { persona in
+                Text(persona.title).tag(persona.rawValue)
+            }
+        }
+        .labelsHidden()
     }
 }

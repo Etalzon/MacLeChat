@@ -13,7 +13,6 @@ extension Defaults.Keys {
     static let fontSize = Key<Double>("fontSize", default: 14.0)
     static let codeHighlightingEnabled = Key<Bool>("codeHighlightingEnabled", default: true)
     
-    
     // ✅ NOUVEAU : Paramètres de génération par défaut
     static let defaultTemperature = Key<Double>("defaultTemperature", default: 0.3)
     static let defaultTopP = Key<Double>("defaultTopP", default: 0.9)
@@ -27,4 +26,5 @@ extension Defaults.Keys {
     
     static let tagDefinitions = Key<[TagDefinition]>("tagDefinitions", default: [])
     static let promptDefinitions = Key<[PromptDefinition]>("promptDefinitions", default: PromptDefinition.defaults)
+    static let hiddenDiffusionModels = Key<[String]>("hiddenDiffusionModels", default: [])
 }

@@ -89,18 +89,34 @@ final class ChatViewModel {
     // ✅ MODIFIÉ : Force l'affichage du modèle d'image même si le dossier n'est pas lu
     func fetchDiffusionModels() {
         let modelDir = "/Volumes/Samsung 1T/OllaModel"
-        let fm = FileManager.default
-        
-        if let files = try? fm.contentsOfDirectory(atPath: modelDir) {
-            let found = files.filter { file in
-                guard file.hasSuffix(".gguf") else { return false }
-                // On exclut uniquement l'encodeur de texte connu, pas tous les "qwen*"
-                return !file.lowercased().contains("qwen3-4b-instruct")
+        let hidden = Defaults[.hiddenDiffusionModels]
+        if let files = try? FileManager.default.contentsOfDirectory(atPath: modelDir) {
+            let found = files.filter {
+                $0.hasSuffix(".gguf")
+                && !$0.lowercased().contains("qwen3-4b-instruct")
+                && !hidden.contains($0)
             }.sorted()
             self.diffusionModels = found.isEmpty ? ["z-image-turbo-Q3_K_M.gguf"] : found
         } else {
             self.diffusionModels = ["z-image-turbo-Q3_K_M.gguf"]
         }
+    }
+
+    var allDiffusionModels: [String] {
+        let modelDir = "/Volumes/Samsung 1T/OllaModel"
+        guard let files = try? FileManager.default.contentsOfDirectory(atPath: modelDir) else { return [] }
+        return files.filter { $0.hasSuffix(".gguf") && !$0.lowercased().contains("qwen3-4b-instruct") }.sorted()
+    }
+
+    func toggleDiffusionModel(_ name: String) {
+        var hidden = Defaults[.hiddenDiffusionModels]
+        if hidden.contains(name) { hidden.removeAll { $0 == name } } else { hidden.append(name) }
+        Defaults[.hiddenDiffusionModels] = hidden
+        fetchDiffusionModels()
+    }
+
+    func isDiffusionModelHidden(_ name: String) -> Bool {
+        Defaults[.hiddenDiffusionModels].contains(name)
     }
     
     func create(model: String) {
