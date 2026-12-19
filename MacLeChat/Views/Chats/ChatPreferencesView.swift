@@ -20,6 +20,12 @@ struct ChatPreferencesView: View {
     @AppStorage("imageSteps") private var imageSteps: Int = 4
     @AppStorage("negativePrompt") private var negativePrompt: String = "low quality, blurry, bad anatomy, watermark, text"
     
+    // ✅ État du volet roulant Mirage (mémorisé)
+    @AppStorage("isMirageExpanded") private var isMirageExpanded: Bool = true
+    
+    // ✅ NOUVEAU : État du volet roulant Paramètres de génération Texte (mémorisé)
+    @AppStorage("isTextParamsExpanded") private var isTextParamsExpanded: Bool = true
+    
     var body: some View {
         if let activeChat = chatViewModel.activeChat {
             @Bindable var chat = activeChat
@@ -27,82 +33,105 @@ struct ChatPreferencesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     
-                    // MARK: - 1. GÉNÉRATION D'IMAGES (MIRAGE)
+                    // MARK: - 1. GÉNÉRATION D'IMAGES (MIRAGE) — VOLET ROULANT
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Génération d'images (Mirage)")
-                            .font(.headline)
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isMirageExpanded.toggle()
+                            }
+                        } label: {
+                            HStack {
+                                Text("Génération d'images (Mirage)")
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                
+                                Spacer()
+                                
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(.secondary)
+                                    .rotationEffect(.degrees(isMirageExpanded ? 90 : 0))
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                         
-                        // Modèle de diffusion
-                        VStack(alignment: .leading, spacing: 4) {
-                            Picker("Modèle de diffusion", selection: $selectedDiffusionModel) {
-                                if chatViewModel.diffusionModels.isEmpty {
-                                    Text("Aucun fichier .gguf trouvé").tag("")
-                                } else {
-                                    ForEach(chatViewModel.diffusionModels, id: \.self) { model in
-                                        Text("🎨 \(model)").tag(model)
+                        if isMirageExpanded {
+                            VStack(alignment: .leading, spacing: 16) {
+                                // Modèle de diffusion
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Picker("Modèle de diffusion", selection: $selectedDiffusionModel) {
+                                        if chatViewModel.diffusionModels.isEmpty {
+                                            Text("Aucun fichier .gguf trouvé").tag("")
+                                        } else {
+                                            ForEach(chatViewModel.diffusionModels, id: \.self) { model in
+                                                Text("🎨 \(model)").tag(model)
+                                            }
+                                        }
                                     }
+                                    .labelsHidden()
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                                    
+                                    diffusionFolderView
+                                }
+                                
+                                // Résolution
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("Résolution")
+                                        Spacer()
+                                        Text("\(imageResolution) x \(imageResolution)")
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Picker("", selection: $imageResolution) {
+                                        Text("512 x 512").tag(512)
+                                        Text("768 x 768").tag(768)
+                                        Text("1024 x 1024").tag(1024)
+                                    }
+                                    .pickerStyle(.segmented)
+                                }
+                                
+                                // Étapes
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("Étapes")
+                                        Spacer()
+                                        Text("\(imageSteps)")
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Slider(value: Binding(
+                                        get: { Double(imageSteps) },
+                                        set: { imageSteps = Int($0) }
+                                    ), in: 1...20, step: 1)
+                                    
+                                    Text("Plus d'étapes = image plus propre, mais génération plus lente.")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                
+                                // Prompt Négatif
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Prompt négatif (à éviter)")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    
+                                    TextEditor(text: $negativePrompt)
+                                        .font(.body)
+                                        .frame(height: 60)
+                                        .padding(4)
+                                        .background(Color(NSColor.textBackgroundColor))
+                                        .cornerRadius(6)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 6)
+                                                .stroke(Color.gray.opacity(0.3), lineWidth: 1)
+                                        )
+                                    
+                                    Text("Ex: low quality, blurry, bad anatomy, watermark, text")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
-                            .labelsHidden()
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            
-                            diffusionFolderView
-                        }
-                        
-                        // Résolution
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("Résolution")
-                                Spacer()
-                                Text("\(imageResolution) x \(imageResolution)")
-                                    .foregroundStyle(.secondary)
-                            }
-                            Picker("", selection: $imageResolution) {
-                                Text("512 x 512").tag(512)
-                                Text("768 x 768").tag(768)
-                                Text("1024 x 1024").tag(1024)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                        
-                        // Étapes
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("Étapes")
-                                Spacer()
-                                Text("\(imageSteps)")
-                                    .foregroundStyle(.secondary)
-                            }
-                            Slider(value: Binding(
-                                get: { Double(imageSteps) },
-                                set: { imageSteps = Int($0) }
-                            ), in: 1...20, step: 1)
-                            
-                            Text("Plus d'étapes = image plus propre, mais génération plus lente.")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        
-                        // Prompt Négatif
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Prompt négatif (à éviter)")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            
-                            TextEditor(text: $negativePrompt)
-                                .font(.body)
-                                .frame(height: 60)
-                                .padding(4)
-                                .background(Color(NSColor.textBackgroundColor))
-                                .cornerRadius(6)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .stroke(Color.gray.opacity(0.3), lineWidth: 1)
-                                )
-                            
-                            Text("Ex: low quality, blurry, bad anatomy, watermark, text")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                     }
                     .onAppear {
@@ -204,85 +233,109 @@ struct ChatPreferencesView: View {
                     
                     Divider()
                     
-                    // MARK: - 5. PARAMÈTRES DE GÉNÉRATION TEXTE
+                    // MARK: - 5. PARAMÈTRES DE GÉNÉRATION TEXTE — VOLET ROULANT
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Paramètres de génération (Texte)").font(.headline)
-                        
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("Température")
-                                Spacer()
-                                Text(String(format: "%.1f", chat.temperature ?? 0.7)).foregroundStyle(.secondary)
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isTextParamsExpanded.toggle()
                             }
-                            Slider(value: Binding(
-                                get: { chat.temperature ?? 0.7 },
-                                set: { chat.temperature = $0 }
-                            ), in: 0.0...2.0, step: 0.1)
-                            Text("C'est la créativité. (Basse = logique et prévisible / Haute = imaginatif et surprenant).")
-                                .font(.caption).foregroundStyle(.secondary)
+                        } label: {
+                            HStack {
+                                Text("Paramètres de génération (Texte)")
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                
+                                Spacer()
+                                
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(.secondary)
+                                    .rotationEffect(.degrees(isTextParamsExpanded ? 90 : 0))
+                            }
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("Top P")
-                                Spacer()
-                                Text(String(format: "%.1f", chat.topP ?? 0.9)).foregroundStyle(.secondary)
+                        if isTextParamsExpanded {
+                            VStack(alignment: .leading, spacing: 16) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("Température")
+                                        Spacer()
+                                        Text(String(format: "%.1f", chat.temperature ?? 0.7)).foregroundStyle(.secondary)
+                                    }
+                                    Slider(value: Binding(
+                                        get: { chat.temperature ?? 0.7 },
+                                        set: { chat.temperature = $0 }
+                                    ), in: 0.0...2.0, step: 0.1)
+                                    Text("C'est la créativité. (Basse = logique et prévisible / Haute = imaginatif et surprenant).")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("Top P")
+                                        Spacer()
+                                        Text(String(format: "%.1f", chat.topP ?? 0.9)).foregroundStyle(.secondary)
+                                    }
+                                    Slider(value: Binding(
+                                        get: { chat.topP ?? 0.9 },
+                                        set: { chat.topP = $0 }
+                                    ), in: 0.0...1.0, step: 0.1)
+                                    Text("C'est la diversité du vocabulaire. (Bas = reste dans les sentiers battus / Haut = explore des mots plus rares).")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("Top K")
+                                        Spacer()
+                                        Text("\(chat.topK ?? 40)").foregroundStyle(.secondary)
+                                    }
+                                    Slider(value: Binding(
+                                        get: { Double(chat.topK ?? 40) },
+                                        set: { chat.topK = Int($0) }
+                                    ), in: 1...100, step: 1)
+                                    Text("C'est le nombre de choix de mots à chaque étape. (Bas = très ciblé / Haut = plus de possibilités).")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("Taille du contexte (jetons)")
+                                        Spacer()
+                                        Text("\(chat.numCtx ?? 4096)").foregroundStyle(.secondary)
+                                    }
+                                    Picker("", selection: Binding(
+                                        get: { chat.numCtx ?? 4096 },
+                                        set: { chat.numCtx = $0 }
+                                    )) {
+                                        Text("2048").tag(2048)
+                                        Text("4096").tag(4096)
+                                        Text("8192").tag(8192)
+                                        Text("16384").tag(16384)
+                                        Text("32768").tag(32768)
+                                    }
+                                    .pickerStyle(.segmented)
+                                    Text("C'est la mémoire de l'IA. (Plus c'est haut, plus elle se souvient du début de la conversation).")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("Pénalité de répétition")
+                                        Spacer()
+                                        Text(String(format: "%.1f", chat.repeatPenalty ?? 1.1)).foregroundStyle(.secondary)
+                                    }
+                                    Slider(value: Binding(
+                                        get: { chat.repeatPenalty ?? 1.1 },
+                                        set: { chat.repeatPenalty = $0 }
+                                    ), in: 0.5...2.0, step: 0.1)
+                                    Text("C'est l'anti-bégaiement. (Plus c'est haut, plus l'IA évite de répéter les mêmes phrases en boucle).")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
                             }
-                            Slider(value: Binding(
-                                get: { chat.topP ?? 0.9 },
-                                set: { chat.topP = $0 }
-                            ), in: 0.0...1.0, step: 0.1)
-                            Text("C'est la diversité du vocabulaire. (Bas = reste dans les sentiers battus / Haut = explore des mots plus rares).")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("Top K")
-                                Spacer()
-                                Text("\(chat.topK ?? 40)").foregroundStyle(.secondary)
-                            }
-                            Slider(value: Binding(
-                                get: { Double(chat.topK ?? 40) },
-                                set: { chat.topK = Int($0) }
-                            ), in: 1...100, step: 1)
-                            Text("C'est le nombre de choix de mots à chaque étape. (Bas = très ciblé / Haut = plus de possibilités).")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("Taille du contexte (jetons)")
-                                Spacer()
-                                Text("\(chat.numCtx ?? 4096)").foregroundStyle(.secondary)
-                            }
-                            Picker("", selection: Binding(
-                                get: { chat.numCtx ?? 4096 },
-                                set: { chat.numCtx = $0 }
-                            )) {
-                                Text("2048").tag(2048)
-                                Text("4096").tag(4096)
-                                Text("8192").tag(8192)
-                                Text("16384").tag(16384)
-                                Text("32768").tag(32768)
-                            }
-                            .pickerStyle(.segmented)
-                            Text("C'est la mémoire de l'IA. (Plus c'est haut, plus elle se souvient du début de la conversation).")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("Pénalité de répétition")
-                                Spacer()
-                                Text(String(format: "%.1f", chat.repeatPenalty ?? 1.1)).foregroundStyle(.secondary)
-                            }
-                            Slider(value: Binding(
-                                get: { chat.repeatPenalty ?? 1.1 },
-                                set: { chat.repeatPenalty = $0 }
-                            ), in: 0.5...2.0, step: 0.1)
-                            Text("C'est l'anti-bégaiement. (Plus c'est haut, plus l'IA évite de répéter les mêmes phrases en boucle).")
-                                .font(.caption).foregroundStyle(.secondary)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                     }
                     
@@ -314,7 +367,6 @@ struct ChatPreferencesView: View {
                 }
                 .padding()
             }
-            // ✅ CORRIGÉ : les modificateurs sont maintenant attachés au ScrollView, DANS le if let
             .alert("Description du modèle", isPresented: Binding(
                 get: { editingModelDescription != nil },
                 set: { if !$0 { editingModelDescription = nil } }

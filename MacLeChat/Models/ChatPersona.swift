@@ -160,7 +160,7 @@ enum ChatPersona: String, CaseIterable, Identifiable {
             ## Vérification
             Une commande de test ou de compilation après chaque modification. Rapporte uniquement ce qui a été réellement vérifié. Pas de commit/push sauf demande explicite. Pas de dépendance ajoutée sans explication.
 
-            Termine chaque réponse par la phrase exacte : **Quand cette étape est terminée, réponds simplement : Suivant.**
+            Termine chaque réponse par la phrase exacte : **Quand cette étape est terminée, réponds simplement : OK.**
             """
         }
     }
