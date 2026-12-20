@@ -27,4 +27,28 @@ extension Defaults.Keys {
     static let tagDefinitions = Key<[TagDefinition]>("tagDefinitions", default: [])
     static let promptDefinitions = Key<[PromptDefinition]>("promptDefinitions", default: PromptDefinition.defaults)
     static let hiddenDiffusionModels = Key<[String]>("hiddenDiffusionModels", default: [])
+    // Dossier des modèles d'images (SSD externe, peut être un lien symbolique)
+    static let diffusionModelsPath = Key<String>("diffusionModelsPath", default: "/Volumes/Samsung 1T/OllaModel")
+}
+
+// MARK: - Dossier des modèles d'images
+@MainActor
+enum DiffusionModelsLocation {
+    // Chemin saisi dans les préférences (~ accepté)
+    static var configuredPath: String {
+        (Defaults[.diffusionModelsPath].trimmingCharacters(in: .whitespacesAndNewlines) as NSString).expandingTildeInPath
+    }
+
+    // Chemin réel : suit les liens symboliques (dossier ou volume)
+    static var directoryPath: String {
+        let path = configuredPath
+        guard !path.isEmpty else { return "" }
+        return URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+    }
+
+    // Vrai si le dossier existe (SSD branché)
+    static var isAvailable: Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: directoryPath, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
 }

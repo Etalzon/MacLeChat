@@ -13,9 +13,13 @@ final class ImageGenerator {
     var progress: Double = 0.0
     var lastError: String?
     
-    private let modelDirectory = "/Volumes/Samsung 1T/OllaModel"
+    // Lu à chaque utilisation : le chemin peut changer dans les préférences
+    private var modelDirectory: String { DiffusionModelsLocation.directoryPath }
     private var engine: Engine?
     private var loadedModelName: String?
+    
+    // Tâche qui libère le moteur après un temps d'inactivité (pour pouvoir éjecter le SSD)
+    private var unloadTask: Task<Void, Never>?
     
     private init() {}
     
@@ -25,12 +29,17 @@ final class ImageGenerator {
         if let existing = engine, loadedModelName == selectedModel {
             return existing
         }
-        
         let fm = FileManager.default
+        
+        // Le SSD doit être branché : aucun modèle n'est stocké sur le Mac
+        guard DiffusionModelsLocation.isAvailable else {
+            throw NSError(domain: "Mirage", code: 404,
+                          userInfo: [NSLocalizedDescriptionKey: "Dossier des modèles introuvable : \(modelDirectory). Vérifiez que le SSD est branché."])
+        }
         
         // ✅ Détection du type de modèle
         let isSakuraOrQwen = selectedModel.localizedCaseInsensitiveContains("sakura")
-            || selectedModel.localizedCaseInsensitiveContains("qwen")
+        || selectedModel.localizedCaseInsensitiveContains("qwen")
         
         let diffusionURL = URL(fileURLWithPath: "\(modelDirectory)/\(selectedModel)")
         
@@ -115,7 +124,12 @@ final class ImageGenerator {
         isGenerating = true
         progress = 0.0
         lastError = nil
-        defer { isGenerating = false }
+        // Une génération démarre : on annule la libération programmée
+        unloadTask?.cancel()
+        defer {
+            isGenerating = false
+            scheduleUnload()
+        }
         
         do {
             let engine = try await loadEngine()
@@ -145,6 +159,16 @@ final class ImageGenerator {
             Mirage.setProgressCallback(nil)
             throw NSError(domain: "Mirage", code: 500,
                           userInfo: [NSLocalizedDescriptionKey: detail])
+        }
+    }
+    
+    // Programme la libération du moteur 60 s après la dernière génération
+    private func scheduleUnload() {
+        unloadTask?.cancel()
+        unloadTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(60))
+            guard !Task.isCancelled else { return }
+            self?.unload()
         }
     }
     

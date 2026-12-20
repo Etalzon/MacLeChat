@@ -14,6 +14,9 @@ struct ChatPreferencesView: View {
     @State private var editingModelDescription: String? = nil
     @State private var descriptionDraft: String = ""
     
+    // Dossier des modèles d'images (modifiable ici, enregistré dans les préférences)
+    @Default(.diffusionModelsPath) private var diffusionModelsPath
+    
     @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
     
     @AppStorage("imageResolution") private var imageResolution: Int = 512
@@ -400,12 +403,50 @@ struct ChatPreferencesView: View {
     }
     
     // MARK: - Helpers (déplacés DANS le struct)
-    
+    // Dossier des modèles d'images : chemin modifiable, sélecteur et état du SSD
     @ViewBuilder
     private var diffusionFolderView: some View {
-        Text("Dossier : /Volumes/Samsung 1T/OllaModel")
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Dossier des modèles")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            
+            HStack(spacing: 6) {
+                TextField("/Volumes/…/OllaModel", text: $diffusionModelsPath)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption)
+                
+                Button("Choisir…") { chooseDiffusionFolder() }
+                    .controlSize(.small)
+            }
+            
+            // Avertissement si le dossier est introuvable (SSD débranché)
+            if !DiffusionModelsLocation.isAvailable {
+                Text("Dossier introuvable. Vérifiez que le SSD est branché.")
+                    .font(.caption2)
+                    .foregroundStyle(.red)
+            }
+        }
+        // Chemin modifié : on libère le moteur et on relit la liste des modèles
+        .onChange(of: diffusionModelsPath) { _, _ in
+            ImageGenerator.shared.unload()
+            chatViewModel.fetchDiffusionModels()
+        }
+    }
+    
+    // Ouvre le sélecteur de dossier et enregistre le chemin choisi
+    private func chooseDiffusionFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choisir"
+        if DiffusionModelsLocation.isAvailable {
+            panel.directoryURL = URL(fileURLWithPath: DiffusionModelsLocation.directoryPath)
+        }
+        if panel.runModal() == .OK, let url = panel.url {
+            diffusionModelsPath = url.path
+        }
     }
     
     private func applyHostAndRefresh(for chat: Chat) {

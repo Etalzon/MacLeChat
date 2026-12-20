@@ -88,7 +88,7 @@ final class ChatViewModel {
     
     // ✅ MODIFIÉ : Force l'affichage du modèle d'image même si le dossier n'est pas lu
     func fetchDiffusionModels() {
-        let modelDir = "/Volumes/Samsung 1T/OllaModel"
+        let modelDir = DiffusionModelsLocation.directoryPath
         let hidden = Defaults[.hiddenDiffusionModels]
         if let files = try? FileManager.default.contentsOfDirectory(atPath: modelDir) {
             let found = files.filter {
@@ -103,7 +103,7 @@ final class ChatViewModel {
     }
 
     var allDiffusionModels: [String] {
-        let modelDir = "/Volumes/Samsung 1T/OllaModel"
+        let modelDir = DiffusionModelsLocation.directoryPath
         guard let files = try? FileManager.default.contentsOfDirectory(atPath: modelDir) else { return [] }
         return files.filter { $0.hasSuffix(".gguf") && !$0.lowercased().contains("qwen3-4b-instruct") }.sorted()
     }
@@ -242,6 +242,8 @@ final class ChatViewModel {
         contextMsg.isHidden = true
         newChat.messages.append(contextMsg)
         modelContext.insert(newChat)
+        // Place le chat "Suite Résumé" en tête de liste (comme create)
+        self.chats.insert(newChat, at: 0)
         try? modelContext.save()
         self.activeChat = newChat
         self.selectedChats = [newChat]
