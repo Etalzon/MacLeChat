@@ -17,15 +17,17 @@ struct LoadedAttachment {
 enum AttachmentLoader {
     private static let minimumDuration: TimeInterval = 0.3
     
-    static func load(url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> [LoadedAttachment] {
+    // Parameter requiresSecurityScope : false pour les fichiers d'un dossier déjà ouvert
+    static func load(url: URL, requiresSecurityScope: Bool = true, progress: @escaping @Sendable (Double) -> Void) async throws -> [LoadedAttachment] {
         let name = url.lastPathComponent
-        let gotAccess = url.startAccessingSecurityScopedResource()
+        // Accès security-scoped demandé seulement pour l'élément choisi par l'utilisateur
+        let gotAccess = requiresSecurityScope && url.startAccessingSecurityScopedResource()
         defer { if gotAccess { url.stopAccessingSecurityScopedResource() } }
-        guard gotAccess else { throw AttachmentError.accessDenied(name) }
+        guard gotAccess || !requiresSecurityScope else { throw AttachmentError.accessDenied(name) }
         
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
-            return try await loadDirectory(url: url, progress: progress)
+            return try await loadDirectoryContents(url: url, progress: progress)
         }
         
         let startTime = Date()
@@ -121,7 +123,7 @@ enum AttachmentLoader {
     }
     
     // MARK: - Chargement récursif d'un dossier
-    private static func loadDirectory(url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> [LoadedAttachment] {
+    static func loadDirectoryContents(url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> [LoadedAttachment] {
         let fileManager = FileManager.default
         var attachments: [LoadedAttachment] = []
         
@@ -138,8 +140,9 @@ enum AttachmentLoader {
             var isDir: ObjCBool = false
             guard fileManager.fileExists(atPath: fileURL.path, isDirectory: &isDir), !isDir.boolValue else { continue }
             
-            if AttachmentValidator.validate(fileURL) == nil {
-                if let loaded = try? await load(url: fileURL, progress: { _ in }) {
+            // Fichier enfant : déjà accessible via le dossier parent
+            if AttachmentValidator.validateAccessibleURL(fileURL) == nil {
+                if let loaded = try? await load(url: fileURL, requiresSecurityScope: false, progress: { _ in }) {
                     attachments.append(contentsOf: loaded)
                 }
             }

@@ -5,6 +5,8 @@ import AVFoundation
 import Observation
 
 @Observable
+// Isole la classe sur le thread principal (requis par Swift 6)
+@MainActor
 final class TextToSpeechManager: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = TextToSpeechManager()
     
@@ -45,13 +47,19 @@ final class TextToSpeechManager: NSObject, AVSpeechSynthesizerDelegate {
     }
     
     // MARK: - AVSpeechSynthesizerDelegate
-    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        isSpeaking = false
-        currentMessageId = nil
+    // Fin de lecture : retour sur le thread principal pour mettre à jour l'état
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            self.isSpeaking = false
+            self.currentMessageId = nil
+        }
     }
     
-    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        isSpeaking = false
-        currentMessageId = nil
+    // Lecture annulée : même traitement
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            self.isSpeaking = false
+            self.currentMessageId = nil
+        }
     }
 }

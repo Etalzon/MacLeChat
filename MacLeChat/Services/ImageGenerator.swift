@@ -20,26 +20,66 @@ final class ImageGenerator {
     private init() {}
     
     private func loadEngine() async throws -> Engine {
-        // ✅ On récupère le modèle sélectionné dans les préférences
         let selectedModel = UserDefaults.standard.string(forKey: "selectedDiffusionModel") ?? "z-image-turbo-Q3_K_M.gguf"
         
-        // Si l'engine est déjà chargé avec le bon modèle, on le réutilise
         if let existing = engine, loadedModelName == selectedModel {
             return existing
         }
         
-        let diffusionURL = URL(fileURLWithPath: "\(modelDirectory)/\(selectedModel)")
-        let vaeURL = URL(fileURLWithPath: "\(modelDirectory)/ae.safetensors")
-        let encoderURL = URL(fileURLWithPath: "\(modelDirectory)/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")
-        
         let fm = FileManager.default
+        
+        // ✅ Détection du type de modèle
+        let isSakuraOrQwen = selectedModel.localizedCaseInsensitiveContains("sakura")
+            || selectedModel.localizedCaseInsensitiveContains("qwen")
+        
+        let diffusionURL = URL(fileURLWithPath: "\(modelDirectory)/\(selectedModel)")
+        
+        let vaeURL: URL
+        let encoderURL: URL
+        
+        if isSakuraOrQwen {
+            // Fichiers Qwen-Image 2.1 / Sakura
+            vaeURL = URL(fileURLWithPath: "\(modelDirectory)/qwen_image_2.1_vae_bf16.safetensors")
+            
+            let encoderCandidates = [
+                "Sakura-TextEncoder-Qwen3VL-8B-Uncensored-8bit-8.11GiB.gguf",
+                "Sakura-TextEncoder-Qwen3VL-8B-Uncensored-4bit-4.68GiB.gguf"
+            ]
+            
+            if let found = encoderCandidates
+                .map({ URL(fileURLWithPath: "\(modelDirectory)/\($0)") })
+                .first(where: { fm.fileExists(atPath: $0.path) }) {
+                encoderURL = found
+            } else {
+                // Recherche générique d'un encodeur Qwen3VL/Sakura
+                let contents = (try? fm.contentsOfDirectory(
+                    at: URL(fileURLWithPath: modelDirectory),
+                    includingPropertiesForKeys: nil
+                )) ?? []
+                
+                if let generic = contents.first(where: {
+                    let name = $0.lastPathComponent.lowercased()
+                    return (name.contains("textencoder") || name.contains("qwen3vl")) && name.hasSuffix(".gguf")
+                }) {
+                    encoderURL = generic
+                } else {
+                    encoderURL = URL(fileURLWithPath: "\(modelDirectory)/\(encoderCandidates[0])")
+                }
+            }
+        } else {
+            // Fichiers Z-Image-Turbo d'origine
+            vaeURL = URL(fileURLWithPath: "\(modelDirectory)/ae.safetensors")
+            encoderURL = URL(fileURLWithPath: "\(modelDirectory)/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")
+        }
+        
+        // Vérification existence + accès lecture
         for url in [diffusionURL, vaeURL, encoderURL] {
             var isDirectory: ObjCBool = false
             guard fm.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
                 throw NSError(domain: "Mirage", code: 404,
                               userInfo: [NSLocalizedDescriptionKey: "Fichier inaccessible ou introuvable : \(url.path)"])
             }
-
+            
             do {
                 let handle = try FileHandle(forReadingFrom: url)
                 _ = try handle.read(upToCount: 1)
@@ -49,15 +89,15 @@ final class ImageGenerator {
                               userInfo: [NSLocalizedDescriptionKey: "Accès en lecture refusé pour : \(url.path)"])
             }
         }
-
+        
         let models = ModelFiles(diffusionModel: diffusionURL, vae: vaeURL, textEncoder: encoderURL)
         let newEngine = try Engine(models: models)
-
+        
         self.engine = newEngine
         self.loadedModelName = selectedModel
         return newEngine
     }
-
+    
     private func detailedMirageError(_ error: Error) -> String {
         if let mirageError = error as? MirageError {
             return String(describing: mirageError)
@@ -71,7 +111,6 @@ final class ImageGenerator {
         return "\(String(describing: error)) — \(error.localizedDescription)"
     }
     
-    // ✅ NOUVEAU : Ajout de negativePrompt dans la signature
     func generate(prompt: String, negativePrompt: String = "", width: Int = 512, height: Int = 512, steps: Int = 4, onProgress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> CGImage {
         isGenerating = true
         progress = 0.0
@@ -89,7 +128,6 @@ final class ImageGenerator {
                 }
             }
             
-            // ✅ Transmission du negativePrompt à Mirage
             let image = try await engine.generate(.init(
                 prompt: prompt,
                 negativePrompt: negativePrompt,

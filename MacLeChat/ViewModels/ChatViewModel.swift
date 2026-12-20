@@ -195,17 +195,26 @@ final class ChatViewModel {
         try? modelContext.save()
     }
     
-    func continueWithSummary(chat: Chat, ollamaKit: OllamaKit) async {
-        self.isSummarizing = true
-        defer { self.isSummarizing = false }
+    // Construit les messages du résumé : historique visible + consigne de résumé
+    func summaryMessages(for chat: Chat) -> [OKChatRequestData.Message] {
         var requestMessages = [OKChatRequestData.Message]()
-        for msg in chat.messages.sorted(by: { $0.createdAt < $1.createdAt }) {
+        for msg in chat.messages.filter({ !$0.isHidden }).sorted(by: { $0.createdAt < $1.createdAt }) {
             let contentToSend = msg.fullPrompt ?? msg.prompt
             requestMessages.append(OKChatRequestData.Message(role: .user, content: contentToSend))
             if let response = msg.response { requestMessages.append(OKChatRequestData.Message(role: .assistant, content: response)) }
         }
         let promptResume = "Resume cette conversation en 5 lignes maximum.\nInclus : decisions prises, code final, derniere etape faite, prochaine etape."
         requestMessages.append(OKChatRequestData.Message(role: .user, content: promptResume))
+        return requestMessages
+    }
+    
+    func continueWithSummary(chat: Chat, ollamaKit: OllamaKit) async {
+        self.isSummarizing = true
+        defer { self.isSummarizing = false }
+        
+        // Messages du résumé (historique caché exclu)
+        let requestMessages = summaryMessages(for: chat)
+        
         let request = OKChatRequestData(model: chat.model, messages: requestMessages)
         var summary = ""
         do {
@@ -261,6 +270,8 @@ final class ChatViewModel {
             newChat.messages.append(newMsg)
         }
         modelContext.insert(newChat)
+        // Place le chat dupliqué en tête de liste (comme create)
+        self.chats.insert(newChat, at: 0)
         try? modelContext.save()
         self.activeChat = newChat
         self.selectedChats = [newChat]
@@ -280,6 +291,8 @@ final class ChatViewModel {
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
         modelContext.insert(newChat)
+        // Place le nouveau chat en tête de liste (comme create)
+        self.chats.insert(newChat, at: 0)
         try? modelContext.save()
         self.activeChat = newChat
         self.selectedChats = [newChat]

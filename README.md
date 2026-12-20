@@ -1,7 +1,7 @@
 # 🐱 MacLeChat
 
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-blue)
-![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange)
+![Swift](https://img.shields.io/badge/Swift-6-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 **MacLeChat** est une application macOS native, open-source et 100 % locale pour interagir avec vos modèles d'IA (LLMs) et générer des images. Basée sur le projet **Ollamac** de Kevin Hermawan, cette version a été entièrement repensée et enrichie de nombreuses fonctionnalités pour devenir une suite créative et conversationnelle complète.
@@ -35,7 +35,7 @@ Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
 
 ---
 
-## ## 📸 Captures d'écran
+## 📸 Captures d'écran
 
 | 💬 Écran de chat | 🎨 Génération d'images |
 | :---: | :---: |
@@ -54,7 +54,7 @@ Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
 
 - **macOS** : 14.0 (Sonoma) ou ultérieur.
 - **Ollama** : Installé et en cours d'exécution sur votre machine.
-- **Xcode** : 15+ pour compiler le projet.
+- **Xcode** : 16+ pour compiler le projet.
 - *(Optionnel)* Un modèle de diffusion `.gguf` (ex: Z-Image-Turbo) et un encodeur de texte dans un dossier local pour la génération d'images.
 
 ---
