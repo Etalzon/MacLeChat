@@ -84,7 +84,9 @@ Par défaut, l'application cherche les fichiers dans le dossier :
 ```text
 /Volumes/Samsung 1T/OllaModel
 ```
-*(Vous pouvez modifier ce chemin dans `Services/ImageGenerator.swift`)*.
+*(Ce chemin se modifie dans les préférences, panneau Mirage : champ « Dossier des modèles » ou bouton « Choisir… »)*.
+
+Le moteur de génération est libéré 60 secondes après la dernière image : le SSD peut alors être éjecté.
 
 Les fichiers attendus sont :
 - Un **modèle de diffusion** (ex: `z-image-turbo-Q3_K_M.gguf`)
@@ -144,7 +146,7 @@ MacLeChat/
 R : Cela arrive si le contexte de la conversation est trop lourd pour votre Mac. Utilisez le bouton "Continuer avec Résumé" ou réduisez la taille du contexte dans les préférences.
 
 **Q : La génération d'images ne fonctionne pas.**
-R : Vérifiez que votre disque contenant les modèles est bien monté à l'emplacement `/Volumes/Samsung 1T/OllaModel` ou modifiez le chemin dans le code.
+R : Vérifiez que votre disque contenant les modèles est bien monté à l'emplacement `/Volumes/Samsung 1T/OllaModel` ou modifiez le chemin dans les préférences (panneau Mirage).
 
 **Q : Puis-je utiliser MacLeChat sans internet ?**
 R : Oui, à 100%. Seule la fonction "Recherche Web" (si activée) nécessite une connexion internet.
@@ -161,6 +163,8 @@ R : Oui, à 100%. Seule la fonction "Recherche Web" (si activée) nécessite une
 - [x] Bibliothèque de prompts pré-enregistrés
 - [x] Galerie d'images générées
 - [x] Support des Tags colorés dans la sidebar
+- [x] Migration Swift 6 (concurrence stricte)
+- [x] Chemin des modèles de diffusion configurable
 
 ---
 
