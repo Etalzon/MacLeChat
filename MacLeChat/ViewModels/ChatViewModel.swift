@@ -34,6 +34,9 @@ final class ChatViewModel {
     // ✅ Liste des modèles de diffusion (Images)
     var diffusionModels: [String] = []
     
+    // Mots-clés des modèles d'images d'Ollama, à exclure de la liste des modèles texte
+    private static let imageModelKeywords = ["z-image"]
+    
     init(modelContext: ModelContext) {
         self.modelContext = modelContext
     }
@@ -72,7 +75,10 @@ final class ChatViewModel {
         Task {
             do {
                 let models = try await ollamaKit.models()
-                let modelNames = models.models.map { $0.name }
+                // On écarte les modèles d'images : ils ne servent pas au chat texte
+                let modelNames = models.models.map { $0.name }.filter { name in
+                    !ChatViewModel.imageModelKeywords.contains { name.lowercased().contains($0) }
+                }
                 await MainActor.run {
                     self.models = modelNames
                     // Requête réussie : on efface l'ancienne erreur de connexion
