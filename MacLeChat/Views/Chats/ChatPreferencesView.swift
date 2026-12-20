@@ -420,6 +420,16 @@ struct ChatPreferencesView: View {
                     .controlSize(.small)
             }
             
+            // État du moteur Mirage et bouton pour le libérer (éjection du SSD)
+            HStack(spacing: 6) {
+                Button("Libérer le modèle") { ImageGenerator.shared.unload() }
+                    .controlSize(.small)
+                    .disabled(!ImageGenerator.shared.isModelLoaded || ImageGenerator.shared.isGenerating)
+                
+                Text(ImageGenerator.shared.isModelLoaded ? "Modèle en mémoire" : "Modèle libéré")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
             // Avertissement si le dossier est introuvable (SSD débranché)
             if !DiffusionModelsLocation.isAvailable {
                 Text("Dossier introuvable. Vérifiez que le SSD est branché.")

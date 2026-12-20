@@ -21,6 +21,9 @@ final class ImageGenerator {
     // Tâche qui libère le moteur après un temps d'inactivité (pour pouvoir éjecter le SSD)
     private var unloadTask: Task<Void, Never>?
     
+    // Vrai tant que le moteur Mirage garde les fichiers du SSD ouverts
+    var isModelLoaded: Bool { engine != nil }
+    
     private init() {}
     
     private func loadEngine() async throws -> Engine {
