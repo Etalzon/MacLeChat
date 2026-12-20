@@ -1,4 +1,4 @@
-// Utils/NetworkErrorMessage.swift
+/// Utils/NetworkErrorMessage.swift
 
 import Foundation
 

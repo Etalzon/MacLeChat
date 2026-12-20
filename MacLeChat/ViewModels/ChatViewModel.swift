@@ -75,11 +75,14 @@ final class ChatViewModel {
                 let modelNames = models.models.map { $0.name }
                 await MainActor.run {
                     self.models = modelNames
+                    // Requête réussie : on efface l'ancienne erreur de connexion
+                    if case .fetchModels = self.error { self.error = nil }
                     self.loading = nil
                 }
             } catch {
                 await MainActor.run {
-                    self.error = .fetchModels(error.localizedDescription)
+                    // Message clair en français (Ollama arrêté, hôte invalide, etc.)
+                    self.error = .fetchModels(NetworkErrorMessage.describe(error, service: "Ollama"))
                     self.loading = nil
                 }
             }
