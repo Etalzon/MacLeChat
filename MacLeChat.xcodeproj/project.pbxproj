@@ -63,6 +63,7 @@
 		C175B50F30D03014004674D3 /* ImageGalleryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C175B50E30D03010004674D3 /* ImageGalleryView.swift */; };
 		C175B51130D032DD004674D3 /* PromptDefinition.swift in Sources */ = {isa = PBXBuildFile; fileRef = C175B51030D032D2004674D3 /* PromptDefinition.swift */; };
 		C175B51330D03374004674D3 /* PromptsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C175B51230D03371004674D3 /* PromptsSettingsView.swift */; };
+		C1903DC230D84547008D898E /* DiffusionModelsLocationTests.swift.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1903DC130D84542008D898E /* DiffusionModelsLocationTests.swift.swift */; };
 		C191D96830B7189100D9B5F4 /* AttachmentValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C191D96730B7188E00D9B5F4 /* AttachmentValidator.swift */; };
 		C191D96A30B71C2C00D9B5F4 /* AttachmentLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = C191D96930B71C2800D9B5F4 /* AttachmentLoader.swift */; };
 		C1B7F55F30B24B39003B4C4F /* SpeechRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B7F55E30B24B36003B4C4F /* SpeechRecognizer.swift */; };
@@ -133,6 +134,7 @@
 		C175B50E30D03010004674D3 /* ImageGalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageGalleryView.swift; sourceTree = "<group>"; };
 		C175B51030D032D2004674D3 /* PromptDefinition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptDefinition.swift; sourceTree = "<group>"; };
 		C175B51230D03371004674D3 /* PromptsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptsSettingsView.swift; sourceTree = "<group>"; };
+		C1903DC130D84542008D898E /* DiffusionModelsLocationTests.swift.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiffusionModelsLocationTests.swift.swift; sourceTree = "<group>"; };
 		C191D96730B7188E00D9B5F4 /* AttachmentValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentValidator.swift; sourceTree = "<group>"; };
 		C191D96930B71C2800D9B5F4 /* AttachmentLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentLoader.swift; sourceTree = "<group>"; };
 		C1B7F55E30B24B36003B4C4F /* SpeechRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecognizer.swift; sourceTree = "<group>"; };
@@ -398,6 +400,7 @@
 		F10000000000000000000007 /* MacLeChatTests */ = {
 			isa = PBXGroup;
 			children = (
+				C1903DC130D84542008D898E /* DiffusionModelsLocationTests.swift.swift */,
 				F10000000000000000000002 /* ChatViewModelTests.swift */,
 			);
 			path = MacLeChatTests;
@@ -573,6 +576,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C1903DC230D84547008D898E /* DiffusionModelsLocationTests.swift.swift in Sources */,
 				F10000000000000000000001 /* ChatViewModelTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
