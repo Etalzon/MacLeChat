@@ -15,9 +15,8 @@ let package = Package(
             name: "OllamaKit",
             targets: ["OllamaKit"]),
     ],
-    dependencies: [
-        .package(url: "https://github.com/apple/swift-docc-plugin.git", .upToNextMajor(from: "1.3.0"))
-    ],
+    // Aucune dépendance externe (le plugin de documentation n'était pas utilisé)
+    dependencies: [],
     targets: [
         .target(
             name: "OllamaKit",
