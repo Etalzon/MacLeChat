@@ -1,7 +1,6 @@
 // Views/Chats/Subviews/ChatView.swift
 
 import Defaults
-//@preconcurrency import OllamaKit
 import OllamaKit
 import SwiftUI
 import ViewCondition
