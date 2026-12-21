@@ -756,21 +756,35 @@ struct ChatView: View {
         prompt = ""
     }
 
-    private static func isImageGenerationRequest(_ prompt: String) -> Bool {
+    // Décide si un message part vers Mirage (image) ou vers le modèle texte (internal pour les tests)
+    static func isImageGenerationRequest(_ prompt: String) -> Bool {
         let normalizedPrompt = prompt
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let firstWord = normalizedPrompt
+        let words = normalizedPrompt
             .split(whereSeparator: { !$0.isLetter })
-            .first
-        let creationVerbs: Set<String> = [
-            "cree", "creer", "genere", "generer", "dessine", "dessiner",
-            "illustre", "illustrer", "draw", "generate"
+            .map(String.init)
+        guard let firstWord = words.first else { return false }
+        
+        let drawingVerbs: Set<String> = ["dessine", "dessiner", "draw", "illustre", "illustrer"]
+        let creationVerbs: Set<String> = ["cree", "creer", "genere", "generer", "generate"]
+        let visualWords: Set<String> = [
+            "image", "images", "dessin", "dessins", "illustration", "illustrations",
+            "photo", "photos", "photographie", "photographies", "picture", "pictures",
+            "portrait", "portraits"
         ]
-        let startsWithCreationVerb = firstWord.map { creationVerbs.contains(String($0)) } ?? false
-        let requestsVisualOutput = ["image", "dessin", "illustration", "illustrer", "photo", "picture"]
-            .contains(where: normalizedPrompt.contains)
-        return startsWithCreationVerb || requestsVisualOutput
+        let length = normalizedPrompt.count
+        
+        // 1. Verbes de dessin : toujours une image, sauf message très long
+        if drawingVerbs.contains(firstWord) { return length <= 300 }
+        
+        // 2. Verbes de création : image seulement si un mot visuel est dans les 6 premiers mots
+        if creationVerbs.contains(firstWord) {
+            return words.prefix(6).contains(where: { visualWords.contains($0) })
+        }
+        
+        // 3. Mot visuel seul : image seulement pour un message court
+        return length <= 120 && words.contains(where: { visualWords.contains($0) })
     }
 
     private func validatedHostURL(for chat: Chat) -> URL? {
