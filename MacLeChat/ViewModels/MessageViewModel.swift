@@ -216,7 +216,7 @@ final class MessageViewModel {
     }
     
     // MARK: - Mirage Image Generation
-    func generateImage(prompt: String, activeChat: Chat) {
+    func generateImage(prompt: String, activeChat: Chat, ollamaKit: OllamaKit? = nil) {
         generationTask?.cancel()
         generationTask = nil
         
@@ -245,13 +245,33 @@ final class MessageViewModel {
         let width = UserDefaults.standard.integer(forKey: "imageResolution") > 0 ? UserDefaults.standard.integer(forKey: "imageResolution") : 512
         let steps = UserDefaults.standard.integer(forKey: "imageSteps") > 0 ? UserDefaults.standard.integer(forKey: "imageSteps") : 4
         let negativePrompt = UserDefaults.standard.string(forKey: "negativePrompt") ?? ""
+        // Assistant de prompt (Ollama) : "" = désactivé
+        let assistantModel = UserDefaults.standard.string(forKey: "imagePromptAssistantModel") ?? ""
+        let host = activeChat.host ?? Defaults[.defaultHost]
         
         generationTask = Task {
             defer { self.loading = nil }
             
             do {
+                // Assistant de prompt : Ollama réécrit la demande en prompt d'image détaillé
+                var promptForMirage = prompt
+                var promptNote: String? = nil
+                if !assistantModel.isEmpty, let ollamaKit {
+                    self.tempResponse = "Amélioration du prompt…"
+                    let enhanced = try? await self.enhanceImagePrompt(prompt, model: assistantModel, ollamaKit: ollamaKit)
+                    // Libère la mémoire d'Ollama avant de lancer Mirage
+                    await self.unloadOllamaModel(assistantModel, host: host)
+                    guard !Task.isCancelled, currentGenerationID == myGenerationID else { return }
+                    if let enhanced, !enhanced.isEmpty {
+                        promptForMirage = enhanced
+                    } else {
+                        promptNote = "Assistant de prompt indisponible : votre texte d'origine a été utilisé."
+                    }
+                    self.tempResponse = ""
+                }
+                
                 let cgImage = try await ImageGenerator.shared.generate(
-                    prompt: prompt,
+                    prompt: promptForMirage,
                     negativePrompt: negativePrompt, // ✅ Transmission ici
                     width: width,
                     height: width,
@@ -270,9 +290,15 @@ final class MessageViewModel {
                                   userInfo: [NSLocalizedDescriptionKey: "Impossible de convertir l'image."])
                 }
                 
+                // Texte affiché sous l'image : demande d'origine, prompt amélioré et remarque éventuelle
+                var responseText = "Image générée : \(prompt)"
+                if promptForMirage != prompt { responseText += "\n\nPrompt utilisé : \(promptForMirage)" }
+                if let promptNote { responseText += "\n\n\(promptNote)" }
+                let finalResponseText = responseText
+                
                 await MainActor.run {
                     newMessage.generatedImageBase64 = png.base64EncodedString()
-                    newMessage.response = "Image générée : \(prompt)"
+                    newMessage.response = finalResponseText
                     activeChat.modifiedAt = .now
                     self.tempResponse = ""
                     try? self.modelContext.save()
@@ -288,13 +314,45 @@ final class MessageViewModel {
             }
         }
     }
+    // MARK: - Assistant de prompt d'image (Ollama)
+    // Demande au modèle choisi de réécrire la demande en prompt d'image détaillé
+    private func enhanceImagePrompt(_ userPrompt: String, model: String, ollamaKit: OllamaKit) async throws -> String {
+        let instruction = "You write prompts for a text-to-image model. Rewrite the user's request as one single detailed English prompt: subject, setting, lighting, camera or art style, mood. Maximum 80 words. Reply with the prompt only, without quotes, titles or explanations."
+        let request = OKChatRequestData(model: model, messages: [
+            OKChatRequestData.Message(role: .system, content: instruction),
+            OKChatRequestData.Message(role: .user, content: userPrompt)
+        ])
+        
+        var result = ""
+        for try await chunk in ollamaKit.chat(data: request) {
+            if Task.isCancelled { break }
+            result += chunk.message?.content ?? ""
+        }
+        
+        // Retire le raisonnement éventuel (<think>…</think>) et les guillemets autour du prompt
+        let withoutThinking = result.replacing(/<think>[\s\S]*?<\/think>/, with: "")
+        let cleaned = withoutThinking.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"“”")))
+        return String(cleaned.prefix(1000))
+    }
     
-    func regenerateImage(activeChat: Chat) {
+    // Décharge un modèle de la mémoire d'Ollama (keep_alive = 0)
+    private func unloadOllamaModel(_ model: String, host: String) async {
+        guard let baseURL = URL(string: host) else { return }
+        var request = URLRequest(url: baseURL.appendingPathComponent("api/generate"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 10
+        let body: [String: Any] = ["model": model, "keep_alive": 0]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        _ = try? await URLSession.shared.data(for: request)
+    }
+    
+    func regenerateImage(activeChat: Chat, ollamaKit: OllamaKit? = nil) {
         guard let lastMessage = messages.last, lastMessage.isImageGeneration else { return }
         let prompt = lastMessage.prompt
         modelContext.delete(lastMessage)
         self.messages.removeLast()
-        generateImage(prompt: prompt, activeChat: activeChat)
+        generateImage(prompt: prompt, activeChat: activeChat, ollamaKit: ollamaKit)
     }
 }
 

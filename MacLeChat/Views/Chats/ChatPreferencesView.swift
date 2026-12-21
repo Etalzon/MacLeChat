@@ -19,6 +19,9 @@ struct ChatPreferencesView: View {
     
     @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
     
+    // Modèle Ollama qui réécrit la demande en prompt d'image ("" = désactivé)
+    @AppStorage("imagePromptAssistantModel") private var imagePromptAssistantModel = ""
+    
     @AppStorage("imageResolution") private var imageResolution: Int = 512
     @AppStorage("imageSteps") private var imageSteps: Int = 4
     @AppStorage("negativePrompt") private var negativePrompt: String = "low quality, blurry, bad anatomy, watermark, text"
@@ -76,6 +79,31 @@ struct ChatPreferencesView: View {
                                     .frame(maxWidth: .infinity, alignment: .trailing)
                                     
                                     diffusionFolderView
+                                }
+                                
+                                // Assistant de prompt (Ollama) : améliore la demande avant l'envoi à Mirage
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Assistant de prompt (Ollama)")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    
+                                    Picker("Assistant de prompt", selection: $imagePromptAssistantModel) {
+                                        Text("Aucun").tag("")
+                                        // Garde le choix mémorisé visible même si Ollama est arrêté
+                                        if !imagePromptAssistantModel.isEmpty
+                                            && !chatViewModel.imagePromptModels.contains(imagePromptAssistantModel) {
+                                            Text("✨ \(imagePromptAssistantModel)").tag(imagePromptAssistantModel)
+                                        }
+                                        ForEach(chatViewModel.imagePromptModels, id: \.self) { model in
+                                            Text("✨ \(model)").tag(model)
+                                        }
+                                    }
+                                    .labelsHidden()
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                                    
+                                    Text("Le modèle choisi améliore votre demande avant l'envoi à Mirage. Le générateur d'images reste le fichier .gguf ci-dessus.")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
                                 }
                                 
                                 // Résolution

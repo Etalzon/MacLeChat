@@ -37,6 +37,9 @@ final class ChatViewModel {
     // Mots-clés des modèles d'images d'Ollama, à exclure de la liste des modèles texte
     private static let imageModelKeywords = ["z-image"]
     
+    // Modèles d'Ollama écartés du chat texte, proposés comme assistants de prompt d'image
+    var imagePromptModels: [String] = []
+    
     init(modelContext: ModelContext) {
         self.modelContext = modelContext
     }
@@ -75,12 +78,17 @@ final class ChatViewModel {
         Task {
             do {
                 let models = try await ollamaKit.models()
-                // On écarte les modèles d'images : ils ne servent pas au chat texte
-                let modelNames = models.models.map { $0.name }.filter { name in
+                // Modèles texte d'un côté, modèles d'images (assistants de prompt) de l'autre
+                let allNames = models.models.map { $0.name }
+                let modelNames = allNames.filter { name in
                     !ChatViewModel.imageModelKeywords.contains { name.lowercased().contains($0) }
+                }
+                let promptModelNames = allNames.filter { name in
+                    ChatViewModel.imageModelKeywords.contains { name.lowercased().contains($0) }
                 }
                 await MainActor.run {
                     self.models = modelNames
+                    self.imagePromptModels = promptModelNames
                     // Requête réussie : on efface l'ancienne erreur de connexion
                     if case .fetchModels = self.error { self.error = nil }
                     self.loading = nil

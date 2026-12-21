@@ -1,4 +1,4 @@
-// Views/Chats/Subviews/ChatView.swift
+/// Views/Chats/Subviews/ChatView.swift
 
 import Defaults
 import OllamaKit
@@ -548,7 +548,7 @@ struct ChatView: View {
             && Self.isImageGenerationRequest(currentPrompt)
         if requestsImage {
             self.prompt = ""
-            messageViewModel.generateImage(prompt: currentPrompt, activeChat: activeChat)
+            messageViewModel.generateImage(prompt: currentPrompt, activeChat: activeChat, ollamaKit: ollamaKit)
             return
         }
 
@@ -669,7 +669,7 @@ struct ChatView: View {
         guard let activeChat = chatViewModel.activeChat else { return }
         
         if messageViewModel.messages.last?.isImageGeneration == true {
-            messageViewModel.regenerateImage(activeChat: activeChat)
+            messageViewModel.regenerateImage(activeChat: activeChat, ollamaKit: ollamaKit)
             return
         }
         
