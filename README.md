@@ -16,6 +16,7 @@ Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
 - **Chat avec Ollama** : Dialoguez avec vos modèles locaux (`llama3`, `qwen`, `gemma`, etc.) sans aucune connexion internet.
 - **Génération d'images (Mirage)** : Générez des images en local via des modèles de diffusion au format `.gguf` (Z-Image-Turbo, Flux, SDXL, etc.).
 - **Personas (Rôles)** : Utilisez des rôles pré-définis (Développeur, Écrivain, Plan de développement) avec leurs propres prompts système.
+- **Assistants de prompt (Optionnel)** : Un petit modèle Ollama peut réécrire vos demandes pour les images, et le bouton ✨ améliore votre message avant envoi.
 - **Recherche Web** : Enrichissez les réponses de l'IA avec une recherche DuckDuckGo (activable/désactivable par conversation) et des citations de sources cliquables.
 - **Dictée vocale** : Utilisez le microphone pour dicter vos messages.
 - **Synthèse vocale (TTS)** : Écoutez les réponses de l'IA à voix haute grâce au bouton haut-parleur.
