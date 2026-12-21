@@ -93,6 +93,15 @@ Les fichiers attendus sont :
 - Un **VAE** (ex: `ae.safetensors`)
 - Un **encodeur de texte** (ex: `Qwen3-4B-Instruct-2507-Q4_K_M.gguf`)
 
+### Assistant de prompt (Optionnel)
+
+Deux assistants optionnels utilisent un petit modèle Ollama sans phase de réflexion (par exemple `gemma3:4b`). Ils se choisissent dans le panneau de droite, et le réglage vaut « Aucun » par défaut :
+
+- **Images** : dans le panneau Mirage, le modèle réécrit votre demande en prompt visuel détaillé avant la génération. Le prompt utilisé est affiché sous chaque image générée.
+- **Texte** : dans « Gestion du modèle texte », un bouton ✨ apparaît dans la zone de saisie. Il réécrit votre message, que vous pouvez relire et modifier avant envoi.
+
+Le modèle assistant est déchargé de la mémoire dès sa réponse. Si le modèle assistant est indisponible, votre texte est utilisé tel quel.
+
 ### Serveur Ollama distant (Optionnel)
 Par défaut, MacLeChat se connecte à `http://localhost:11434`. Si vous souhaitez utiliser un serveur Ollama distant (par exemple, un Mac Mini sur votre réseau local), vous pouvez changer l'adresse de l'hôte dans les préférences de chaque conversation.
 
@@ -165,6 +174,8 @@ R : Oui, à 100%. Seule la fonction "Recherche Web" (si activée) nécessite une
 - [x] Support des Tags colorés dans la sidebar
 - [x] Migration Swift 6 (concurrence stricte)
 - [x] Chemin des modèles de diffusion configurable
+- [x] Assistant de prompt pour les images (modèle Ollama, panneau Mirage)
+- [x] Bouton ✨ Améliorer : assistant de prompt pour le texte saisi
 
 ---
 
