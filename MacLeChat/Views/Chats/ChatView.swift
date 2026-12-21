@@ -38,6 +38,13 @@ struct ChatView: View {
     @State private var webSearchError: String? = nil
     @State private var exportError: String?
     
+    // Bouton ✨ Améliorer : assistant choisi, état d'attente et erreur éventuelle
+    @AppStorage("textPromptAssistantModel") private var textPromptAssistantModel = ""
+    @State private var isImprovingPrompt = false
+    @State private var improveError: String?
+    // Évite de transformer un texte amélioré (long) en pièce jointe "Texte collé"
+    @State private var skipPasteCheck = false
+    
     private static let unavailableBaseURL = URL(fileURLWithPath: "/")
 
     enum ExportFormat: String {
@@ -208,6 +215,16 @@ struct ChatView: View {
                 Text(exportError)
             }
         }
+        .alert("Assistant de prompt", isPresented: Binding(
+            get: { improveError != nil },
+            set: { if !$0 { improveError = nil } }
+        )) {
+            Button("OK", role: .cancel) { improveError = nil }
+        } message: {
+            if let improveError {
+                Text(improveError)
+            }
+        }
     }
     
     // MARK: - Sous-vues
@@ -348,6 +365,8 @@ struct ChatView: View {
                 )
                 .disabled(messageViewModel.loading == .generate)
                 .onChange(of: prompt) { oldValue, newValue in
+                    // Texte venant de l'assistant : pas de conversion en pièce jointe
+                    if skipPasteCheck { skipPasteCheck = false; return }
                     if newValue.count > 500 && (newValue.count - oldValue.count) > 500 {
                         let addedText = String(newValue.dropFirst(oldValue.count))
                         if !addedText.isEmpty {
@@ -361,6 +380,29 @@ struct ChatView: View {
                 }
                 .onChange(of: speechRecognizer.transcription) { _, newValue in
                     if speechRecognizer.isRecording { prompt = newValue }
+                }
+                // Bouton ✨ Améliorer : réécrit le texte saisi avec l'assistant choisi
+                if !textPromptAssistantModel.isEmpty {
+                    Button(action: improvePromptAction) {
+                        Group {
+                            if isImprovingPrompt {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 18, weight: .semibold))
+                            }
+                        }
+                        .foregroundStyle(.secondary)
+                        .frame(width: 20, height: 20)
+                        .padding(10)
+                        .background(Color.gray.opacity(0.2))
+                        .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Améliorer le message avec l'assistant de prompt")
+                    .disabled(isImprovingPrompt
+                              || messageViewModel.loading == .generate
+                              || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
 
                 // Bouton Envoyer / Stop
@@ -661,6 +703,35 @@ struct ChatView: View {
                     attachmentNames: textFileNames.isEmpty ? nil : textFileNames,
                     usedWebSearch: didUseWebSearch
                 )
+            }
+        }
+    }
+    
+    // Améliore le texte saisi avec l'assistant ; l'utilisateur relit avant d'envoyer
+    private func improvePromptAction() {
+        guard let activeChat = chatViewModel.activeChat else { return }
+        let original = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !original.isEmpty, !textPromptAssistantModel.isEmpty,
+              validatedHostURL(for: activeChat) != nil else { return }
+        
+        let host = activeChat.host ?? Defaults[.defaultHost]
+        let model = textPromptAssistantModel
+        let kit = ollamaKit
+        isImprovingPrompt = true
+        
+        Task {
+            let improved = await messageViewModel.improveTextPrompt(original, model: model, ollamaKit: kit, host: host)
+            await MainActor.run {
+                isImprovingPrompt = false
+                if let improved {
+                    // Remplace le texte seulement s'il n'a pas été modifié entre-temps
+                    if prompt.trimmingCharacters(in: .whitespacesAndNewlines) == original {
+                        if improved != prompt { skipPasteCheck = true }
+                        prompt = improved
+                    }
+                } else {
+                    improveError = "L'assistant « \(model) » n'a pas répondu. Vérifiez qu'Ollama est lancé et que le modèle est installé."
+                }
             }
         }
     }

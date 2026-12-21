@@ -19,6 +19,9 @@ struct ChatPreferencesView: View {
     
     @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
     
+    // Modèle Ollama qui améliore le texte saisi via le bouton ✨ ("" = désactivé)
+    @AppStorage("textPromptAssistantModel") private var textPromptAssistantModel = ""
+    
     // Modèle Ollama qui réécrit la demande en prompt d'image ("" = désactivé)
     @AppStorage("imagePromptAssistantModel") private var imagePromptAssistantModel = ""
     
@@ -206,6 +209,31 @@ struct ChatPreferencesView: View {
                         }
                         
                         modelDescriptionView(for: chat.model)
+                        
+                        // Assistant de prompt (texte) : active le bouton ✨ de la zone de saisie
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Assistant de prompt (texte)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            
+                            Picker("Assistant de prompt (texte)", selection: $textPromptAssistantModel) {
+                                Text("Aucun").tag("")
+                                // Garde le choix mémorisé visible même si Ollama est arrêté
+                                if !textPromptAssistantModel.isEmpty
+                                    && !chatViewModel.models.contains(textPromptAssistantModel) {
+                                    Text("✨ \(textPromptAssistantModel)").tag(textPromptAssistantModel)
+                                }
+                                ForEach(chatViewModel.models, id: \.self) { model in
+                                    Text("✨ \(model)").tag(model)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            
+                            Text("Choisissez un petit modèle sans réflexion (ex. gemma3:4b). Le bouton ✨ de la zone de saisie réécrit votre message ; vous le relisez avant l'envoi.")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                         
                         hostRowView(for: chat)
                         

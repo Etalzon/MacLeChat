@@ -347,6 +347,31 @@ final class MessageViewModel {
         _ = try? await URLSession.shared.data(for: request)
     }
     
+    // Améliore le texte saisi avec le modèle assistant, puis le décharge d'Ollama (nil si échec)
+    func improveTextPrompt(_ text: String, model: String, ollamaKit: OllamaKit, host: String) async -> String? {
+        let instruction = "Tu améliores des messages destinés à un assistant IA. Réécris le message de l'utilisateur pour le rendre précis et structuré, sans changer son sens et dans la même langue. Ne réponds pas à la demande. Réponds uniquement avec le message amélioré, sans guillemets ni commentaire."
+        let request = OKChatRequestData(model: model, messages: [
+            OKChatRequestData.Message(role: .system, content: instruction),
+            OKChatRequestData.Message(role: .user, content: text)
+        ])
+        
+        var result = ""
+        do {
+            for try await chunk in ollamaKit.chat(data: request) {
+                result += chunk.message?.content ?? ""
+            }
+        } catch {
+            await unloadOllamaModel(model, host: host)
+            return nil
+        }
+        await unloadOllamaModel(model, host: host)
+        
+        // Retire le raisonnement éventuel (<think>…</think>)
+        let withoutThinking = result.replacing(/<think>[\s\S]*?<\/think>/, with: "")
+        let cleaned = withoutThinking.trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? nil : cleaned
+    }
+    
     func regenerateImage(activeChat: Chat, ollamaKit: OllamaKit? = nil) {
         guard let lastMessage = messages.last, lastMessage.isImageGeneration else { return }
         let prompt = lastMessage.prompt
