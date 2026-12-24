@@ -1,4 +1,4 @@
-// Views/Sidebar/SidebarToolbarContent.swift
+/// Views/Sidebar/SidebarToolbarContent.swift
 
 import SwiftUI
 

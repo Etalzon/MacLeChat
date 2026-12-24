@@ -14,25 +14,13 @@ struct ChatPreferencesView: View {
     @State private var editingModelDescription: String? = nil
     @State private var descriptionDraft: String = ""
     
-    // Dossier des modèles d'images (modifiable ici, enregistré dans les préférences)
-    @Default(.diffusionModelsPath) private var diffusionModelsPath
-    
     @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
-    
-    // Modèle Ollama qui améliore le texte saisi via le bouton ✨ ("" = désactivé)
-    @AppStorage("textPromptAssistantModel") private var textPromptAssistantModel = ""
-    
-    // Modèle Ollama qui réécrit la demande en prompt d'image ("" = désactivé)
-    @AppStorage("imagePromptAssistantModel") private var imagePromptAssistantModel = ""
     
     @AppStorage("imageResolution") private var imageResolution: Int = 512
     @AppStorage("imageSteps") private var imageSteps: Int = 4
     @AppStorage("negativePrompt") private var negativePrompt: String = "low quality, blurry, bad anatomy, watermark, text"
     
-    // ✅ État du volet roulant Mirage (mémorisé)
     @AppStorage("isMirageExpanded") private var isMirageExpanded: Bool = true
-    
-    // ✅ NOUVEAU : État du volet roulant Paramètres de génération Texte (mémorisé)
     @AppStorage("isTextParamsExpanded") private var isTextParamsExpanded: Bool = true
     
     var body: some View {
@@ -67,7 +55,6 @@ struct ChatPreferencesView: View {
                         
                         if isMirageExpanded {
                             VStack(alignment: .leading, spacing: 16) {
-                                // Modèle de diffusion
                                 VStack(alignment: .leading, spacing: 4) {
                                     Picker("Modèle de diffusion", selection: $selectedDiffusionModel) {
                                         if chatViewModel.diffusionModels.isEmpty {
@@ -84,32 +71,6 @@ struct ChatPreferencesView: View {
                                     diffusionFolderView
                                 }
                                 
-                                // Assistant de prompt (Ollama) : améliore la demande avant l'envoi à Mirage
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Assistant de prompt (Ollama)")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                    
-                                    Picker("Assistant de prompt", selection: $imagePromptAssistantModel) {
-                                        Text("Aucun").tag("")
-                                        // Garde le choix mémorisé visible même si Ollama est arrêté
-                                        if !imagePromptAssistantModel.isEmpty
-                                            && !chatViewModel.imagePromptModels.contains(imagePromptAssistantModel) {
-                                            Text("✨ \(imagePromptAssistantModel)").tag(imagePromptAssistantModel)
-                                        }
-                                        ForEach(chatViewModel.imagePromptModels, id: \.self) { model in
-                                            Text("✨ \(model)").tag(model)
-                                        }
-                                    }
-                                    .labelsHidden()
-                                    .frame(maxWidth: .infinity, alignment: .trailing)
-                                    
-                                    Text("Le modèle choisi améliore votre demande avant l'envoi à Mirage. Le générateur d'images reste le fichier .gguf ci-dessus.")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                                
-                                // Résolution
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack {
                                         Text("Résolution")
@@ -125,7 +86,6 @@ struct ChatPreferencesView: View {
                                     .pickerStyle(.segmented)
                                 }
                                 
-                                // Étapes
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack {
                                         Text("Étapes")
@@ -143,7 +103,6 @@ struct ChatPreferencesView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 
-                                // Prompt Négatif
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("Prompt négatif (à éviter)")
                                         .font(.subheadline)
@@ -209,31 +168,6 @@ struct ChatPreferencesView: View {
                         }
                         
                         modelDescriptionView(for: chat.model)
-                        
-                        // Assistant de prompt (texte) : active le bouton ✨ de la zone de saisie
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Assistant de prompt (texte)")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            
-                            Picker("Assistant de prompt (texte)", selection: $textPromptAssistantModel) {
-                                Text("Aucun").tag("")
-                                // Garde le choix mémorisé visible même si Ollama est arrêté
-                                if !textPromptAssistantModel.isEmpty
-                                    && !chatViewModel.models.contains(textPromptAssistantModel) {
-                                    Text("✨ \(textPromptAssistantModel)").tag(textPromptAssistantModel)
-                                }
-                                ForEach(chatViewModel.models, id: \.self) { model in
-                                    Text("✨ \(model)").tag(model)
-                                }
-                            }
-                            .labelsHidden()
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            
-                            Text("Choisissez un petit modèle sans réflexion (ex. gemma3:4b). Le bouton ✨ de la zone de saisie réécrit votre message ; vous le relisez avant l'envoi.")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
                         
                         hostRowView(for: chat)
                         
@@ -458,61 +392,13 @@ struct ChatPreferencesView: View {
         }
     }
     
-    // MARK: - Helpers (déplacés DANS le struct)
-    // Dossier des modèles d'images : chemin modifiable, sélecteur et état du SSD
+    // MARK: - Helpers
+    
     @ViewBuilder
     private var diffusionFolderView: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Dossier des modèles")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            
-            HStack(spacing: 6) {
-                TextField("/Volumes/…/OllaModel", text: $diffusionModelsPath)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.caption)
-                
-                Button("Choisir…") { chooseDiffusionFolder() }
-                    .controlSize(.small)
-            }
-            
-            // État du moteur Mirage et bouton pour le libérer (éjection du SSD)
-            HStack(spacing: 6) {
-                Button("Libérer le modèle") { ImageGenerator.shared.unload() }
-                    .controlSize(.small)
-                    .disabled(!ImageGenerator.shared.isModelLoaded || ImageGenerator.shared.isGenerating)
-                
-                Text(ImageGenerator.shared.isModelLoaded ? "Modèle en mémoire" : "Modèle libéré")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            // Avertissement si le dossier est introuvable (SSD débranché)
-            if !DiffusionModelsLocation.isAvailable {
-                Text("Dossier introuvable. Vérifiez que le SSD est branché.")
-                    .font(.caption2)
-                    .foregroundStyle(.red)
-            }
-        }
-        // Chemin modifié : on libère le moteur et on relit la liste des modèles
-        .onChange(of: diffusionModelsPath) { _, _ in
-            ImageGenerator.shared.unload()
-            chatViewModel.fetchDiffusionModels()
-        }
-    }
-    
-    // Ouvre le sélecteur de dossier et enregistre le chemin choisi
-    private func chooseDiffusionFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Choisir"
-        if DiffusionModelsLocation.isAvailable {
-            panel.directoryURL = URL(fileURLWithPath: DiffusionModelsLocation.directoryPath)
-        }
-        if panel.runModal() == .OK, let url = panel.url {
-            diffusionModelsPath = url.path
-        }
+        Text("Dossier : /Volumes/Samsung 1T/OllaModel")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
     }
     
     private func applyHostAndRefresh(for chat: Chat) {
@@ -648,13 +534,30 @@ struct ModelPickerView: View {
     @Binding var selection: String
     var currentModel: String
     
+    // ✅ Modèles masqués dans la liste
+    private let excludedModels: Set<String> = [
+        "mimo-v2.6:latest",
+        "deepseek-r1:14b"
+    ]
+    
+    private var availableModels: [String] {
+        chatViewModel.models.filter { !excludedModels.contains($0) }
+    }
+    
     var body: some View {
         Picker("Modèle sélectionné", selection: $selection) {
-            if chatViewModel.models.isEmpty {
+            if availableModels.isEmpty {
                 let fallbackLabel = capabilityIcon(for: currentModel) + " " + currentModel
                 Text(fallbackLabel).tag(currentModel)
             } else {
-                ForEach(chatViewModel.models, id: \.self) { model in
+                // Si le modèle actuellement sélectionné fait partie des exclus, on le garde
+                // uniquement pour que le Picker affiche une valeur valide.
+                if excludedModels.contains(selection) && !selection.isEmpty {
+                    let currentLabel = capabilityIcon(for: selection) + " " + selection + " (actuel)"
+                    Text(currentLabel).tag(selection)
+                }
+                
+                ForEach(availableModels, id: \.self) { model in
                     let label = capabilityIcon(for: model) + " " + model
                     Text(label).tag(model)
                 }

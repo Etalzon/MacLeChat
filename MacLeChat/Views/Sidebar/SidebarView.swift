@@ -3,6 +3,8 @@
 import Defaults
 import SwiftUI
 import ViewCondition
+import AppKit
+import UniformTypeIdentifiers
 
 struct SidebarView: View {
     @Environment(ChatViewModel.self) private var chatViewModel
@@ -12,11 +14,17 @@ struct SidebarView: View {
     @State private var isSearchVisible: Bool = false
     @FocusState private var isSearchFocused: Bool
     
-    // ✅ État pour la création de tag
     @State private var isNewTagPresented: Bool = false
     @State private var newTagName: String = ""
     @State private var newTagColorHex: String = TagDefinition.defaultColors.first ?? "#FF3B30"
     @State private var isGalleryPresented: Bool = false
+    @State private var exportError: String?
+    
+    enum ExportFormat: String {
+        case markdown = "md"
+        case txt = "txt"
+        case pdf = "pdf"
+    }
     
     private func matchesSearch(_ chat: Chat) -> Bool {
         if let activeTag = chatViewModel.activeTagFilter {
@@ -73,6 +81,12 @@ struct SidebarView: View {
         @Bindable var chatViewModelBindable = chatViewModel
         
         VStack(spacing: 0) {
+            staticIconBar
+            
+            if let activeTag = chatViewModel.activeTagFilter {
+                activeTagBanner(tagName: activeTag)
+            }
+            
             searchBarView
             chatListView
         }
@@ -96,52 +110,6 @@ struct SidebarView: View {
             }
             .background(Color(NSColor.controlBackgroundColor).opacity(0.35))
         }
-        .toolbar {
-            ToolbarItem(placement: .automatic) {
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        isSearchVisible.toggle()
-                        if isSearchVisible {
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { isSearchFocused = true }
-                        } else {
-                            chatViewModel.searchText = ""
-                        }
-                    }
-                }) {
-                    Image(systemName: isSearchVisible ? "magnifyingglass.circle.fill" : "magnifyingglass")
-                }
-                .help("Rechercher (⌘+F)")
-                .keyboardShortcut("f", modifiers: .command)
-            }
-            
-            ToolbarItem(placement: .automatic) {
-                Button(action: {
-                    isGalleryPresented = true
-                }) {
-                    Image(systemName: "photo.on.rectangle.angled")
-                }
-                .help("Galerie d'images")
-            }
-            
-            // ✅ ICÔNE CORRIGÉE : tag.fill au lieu de tag.badge.plus
-            ToolbarItem(placement: .automatic) {
-                Button(action: {
-                    newTagName = ""
-                    newTagColorHex = TagDefinition.defaultColors.randomElement() ?? "#FF3B30"
-                    isNewTagPresented = true
-                }) {
-                    Image(systemName: "tag.fill")
-                }
-                .help("Nouveau tag")
-            }
-            
-            SidebarToolbarContent {
-                chatViewModel.create(model: Defaults[.defaultModel])
-            } addFolderAction: {
-                chatViewModel.addFolder()
-            }
-        }
-        // ✅ NOUVEAU : Sheet pour créer un tag (avec ColorPicker)
         .sheet(isPresented: $isNewTagPresented) {
             NewTagSheet(
                 isPresented: $isNewTagPresented,
@@ -151,12 +119,9 @@ struct SidebarView: View {
                 chatViewModel.createTag(name: newTagName, colorHex: newTagColorHex)
             }
         }
-        
-        // ✅ NOUVEAU : Sheet pour la galerie d'images
         .sheet(isPresented: $isGalleryPresented) {
             ImageGalleryView()
         }
-        
         .alert(chatViewModel.folderNameBeingRenamed == nil ? "Nouveau dossier" : "Renommer le dossier", isPresented: $chatViewModelBindable.isFolderNamePresented) {
             TextField("Nom du dossier", text: $chatViewModelBindable.folderNameTemp)
             Button("Annuler", role: .cancel, action: {})
@@ -179,6 +144,16 @@ struct SidebarView: View {
         } message: {
             Text("Les conversations de ce dossier seront conservées et replacées dans la liste chronologique.")
         }
+        .alert("Erreur d'export", isPresented: Binding(
+            get: { exportError != nil },
+            set: { if !$0 { exportError = nil } }
+        )) {
+            Button("OK", role: .cancel) { exportError = nil }
+        } message: {
+            if let exportError {
+                Text(exportError)
+            }
+        }
         .onAppear(perform: chatViewModel.load)
         .onChange(of: chatViewModel.selectedChats) { oldSelectedChats, selectedChats in
             if selectedChats.count > 1 {
@@ -192,6 +167,159 @@ struct SidebarView: View {
                 chatViewModel.activeChat = activeChat
                 messageViewModel.load(of: activeChat)
             }
+        }
+    }
+    
+    @ViewBuilder
+    private func activeTagBanner(tagName: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "tag.fill")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Filtre : \(tagName)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer()
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    chatViewModel.activeTagFilter = nil
+                }
+            } label: {
+                Label("Effacer", systemImage: "xmark.circle.fill")
+                    .font(.caption)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.blue)
+            .help("Retirer le filtre de tag et revenir à l'historique complet")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color.accentColor.opacity(0.12))
+        .padding(.horizontal, 8)
+        .padding(.bottom, 4)
+    }
+    
+    @ViewBuilder
+    private var staticIconBar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 14) {
+                // Recherche
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isSearchVisible.toggle()
+                        if isSearchVisible {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { isSearchFocused = true }
+                        } else {
+                            chatViewModel.searchText = ""
+                        }
+                    }
+                }) {
+                    Image(systemName: isSearchVisible ? "magnifyingglass.circle.fill" : "magnifyingglass")
+                        .frame(width: 24, height: 24)
+                }
+                .help("Rechercher (⌘+F)")
+                .keyboardShortcut("f", modifiers: .command)
+                
+                // Galerie
+                Button(action: {
+                    isGalleryPresented = true
+                }) {
+                    Image(systemName: "photo.on.rectangle.angled")
+                        .frame(width: 24, height: 24)
+                }
+                .help("Galerie d'images")
+                
+                // Tag
+                Button(action: {
+                    newTagName = ""
+                    newTagColorHex = TagDefinition.defaultColors.randomElement() ?? "#FF3B30"
+                    isNewTagPresented = true
+                }) {
+                    Image(systemName: "tag.fill")
+                        .frame(width: 24, height: 24)
+                }
+                .help("Nouveau tag")
+                
+                // Nouveau dossier
+                Button(action: {
+                    chatViewModel.addFolder()
+                }) {
+                    Image(systemName: "folder.badge.plus")
+                        .frame(width: 24, height: 24)
+                }
+                .help("Nouveau dossier")
+                
+                // Nouvelle conversation
+                Button(action: {
+                    chatViewModel.create(model: Defaults[.defaultModel])
+                }) {
+                    Image(systemName: "square.and.pencil")
+                        .frame(width: 24, height: 24)
+                }
+                .keyboardShortcut("n")
+                .help("Nouvelle conversation (⌘+N)")
+                
+                // ✅ Exporter : couleur primaire forcée + chevron masqué
+                Menu {
+                    Button("Markdown (.md)") { exportConversation(format: .markdown) }
+                    Button("Texte brut (.txt)") { exportConversation(format: .txt) }
+                    Button("PDF (.pdf)") { exportConversation(format: .pdf) }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .frame(width: 24, height: 24)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .tint(.primary)
+                .fixedSize()
+                .help("Exporter la conversation")
+                .disabled(chatViewModel.activeChat?.messages.contains(where: { !$0.isHidden }) != true)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(.ultraThinMaterial, in: Capsule())
+            
+            Spacer()
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+    }
+    
+    private func exportConversation(format: ExportFormat) {
+        guard let chat = chatViewModel.activeChat else { return }
+        
+        let panel = NSSavePanel()
+        switch format {
+        case .markdown:
+            panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
+        case .txt:
+            panel.allowedContentTypes = [.plainText]
+        case .pdf:
+            panel.allowedContentTypes = [.pdf]
+        }
+        
+        panel.nameFieldStringValue = "\(chat.name).\(format.rawValue)"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        
+        do {
+            switch format {
+            case .markdown:
+                let content = ConversationExporter.markdown(for: chat)
+                try content.write(to: url, atomically: true, encoding: .utf8)
+            case .txt:
+                let content = ConversationExporter.text(for: chat)
+                try content.write(to: url, atomically: true, encoding: .utf8)
+            case .pdf:
+                let content = ConversationExporter.text(for: chat)
+                try ConversationExporter.writePDF(content, to: url)
+            }
+        } catch {
+            exportError = error.localizedDescription
         }
     }
     
@@ -210,7 +338,9 @@ struct SidebarView: View {
                 if !chatViewModel.searchText.isEmpty {
                     Button(action: { chatViewModel.searchText = "" }) {
                         Image(systemName: "xmark.circle.fill").foregroundColor(.secondary)
-                    }.buttonStyle(.plain)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Effacer la recherche")
                 }
                 Button(action: {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -219,13 +349,15 @@ struct SidebarView: View {
                     }
                 }) {
                     Image(systemName: "xmark").foregroundColor(.secondary)
-                }.buttonStyle(.plain)
+                }
+                .buttonStyle(.plain)
+                .help("Fermer la recherche")
             }
             .padding(8)
             .background(Color(NSColor.controlBackgroundColor))
             .cornerRadius(8)
             .padding(.horizontal, 8)
-            .padding(.top, 8)
+            .padding(.top, 4)
             .padding(.bottom, 4)
             .transition(.move(edge: .top).combined(with: .opacity))
         }
@@ -245,44 +377,86 @@ struct SidebarView: View {
     
     @ViewBuilder
     private var listContent: some View {
-        // ✅ Section des tags
         if !chatViewModel.tagDefinitions.isEmpty {
-            Section("Tags") {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(chatViewModel.tagDefinitions) { tag in
-                            Button(action: {
+            Section {
+                TagFlowLayout(spacing: 6) {
+                    Button(action: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            chatViewModel.activeTagFilter = nil
+                        }
+                    }) {
+                        Text("Tous")
+                            .font(.system(size: 11, weight: .medium))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                chatViewModel.activeTagFilter == nil
+                                    ? Color.accentColor
+                                    : Color.gray.opacity(0.2)
+                            )
+                            .foregroundStyle(
+                                chatViewModel.activeTagFilter == nil
+                                    ? .white
+                                    : .primary
+                            )
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Afficher tout l'historique des conversations")
+                    
+                    ForEach(chatViewModel.tagDefinitions) { tag in
+                        Button(action: {
+                            withAnimation(.easeInOut(duration: 0.2)) {
                                 if chatViewModel.activeTagFilter == tag.name {
                                     chatViewModel.activeTagFilter = nil
                                 } else {
                                     chatViewModel.activeTagFilter = tag.name
                                 }
-                            }) {
-                                Text(tag.name)
-                                    .font(.system(size: 11, weight: .medium))
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(
-                                        chatViewModel.activeTagFilter == tag.name
-                                            ? Color(hex: tag.colorHex)
-                                            : Color(hex: tag.colorHex).opacity(0.2)
-                                    )
-                                    .foregroundStyle(
-                                        chatViewModel.activeTagFilter == tag.name
-                                            ? .white
-                                            : Color(hex: tag.colorHex)
-                                    )
-                                    .clipShape(Capsule())
                             }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button("Supprimer ce tag", role: .destructive) {
-                                    chatViewModel.deleteTag(name: tag.name)
-                                }
+                        }) {
+                            Text(tag.name)
+                                .font(.system(size: 11, weight: .medium))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(
+                                    chatViewModel.activeTagFilter == tag.name
+                                        ? Color(hex: tag.colorHex)
+                                        : Color(hex: tag.colorHex).opacity(0.2)
+                                )
+                                .foregroundStyle(
+                                    chatViewModel.activeTagFilter == tag.name
+                                        ? .white
+                                        : Color(hex: tag.colorHex)
+                                )
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .help(chatViewModel.activeTagFilter == tag.name
+                              ? "Retirer le filtre « \(tag.name) »"
+                              : "Filtrer par « \(tag.name) »")
+                        .contextMenu {
+                            Button("Supprimer ce tag", role: .destructive) {
+                                chatViewModel.deleteTag(name: tag.name)
                             }
                         }
                     }
-                    .padding(.vertical, 4)
+                }
+                .padding(.vertical, 4)
+            } header: {
+                HStack {
+                    Text("Tags")
+                    Spacer()
+                    if chatViewModel.activeTagFilter != nil {
+                        Button("Tout afficher") {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                chatViewModel.activeTagFilter = nil
+                            }
+                        }
+                        .font(.caption2)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.blue)
+                        .help("Retirer le filtre et revenir à l'historique complet")
+                    }
                 }
             }
         }
@@ -292,6 +466,14 @@ struct SidebarView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
                     Text("Aucun résultat").font(.callout).foregroundStyle(.secondary)
+                    if chatViewModel.activeTagFilter != nil {
+                        Button("Afficher tout l'historique") {
+                            chatViewModel.activeTagFilter = nil
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .help("Retirer le filtre de tag")
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
@@ -351,7 +533,6 @@ struct SidebarView: View {
                     Button(folder) { chatViewModel.moveChat(chat: chat, to: folder) }
                 }
             }
-            // ✅ Menu des tags pour ce chat
             if !chatViewModel.tagDefinitions.isEmpty {
                 Menu("Tags") {
                     ForEach(chatViewModel.tagDefinitions) { tag in
@@ -386,7 +567,50 @@ struct SidebarView: View {
     }
 }
 
-// ✅ NOUVEAU : Feuille de création de tag avec ColorPicker natif
+struct TagFlowLayout: Layout {
+    var spacing: CGFloat = 6
+    
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        let result = arrange(subviews: subviews, maxWidth: maxWidth)
+        return result.size
+    }
+    
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = arrange(subviews: subviews, maxWidth: bounds.width)
+        for (index, subview) in subviews.enumerated() {
+            let point = result.positions[index]
+            subview.place(
+                at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y),
+                proposal: .unspecified
+            )
+        }
+    }
+    
+    private func arrange(subviews: Subviews, maxWidth: CGFloat) -> (size: CGSize, positions: [CGPoint]) {
+        var positions: [CGPoint] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var maxRowWidth: CGFloat = 0
+        
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x + size.width > maxWidth && x > 0 {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            positions.append(CGPoint(x: x, y: y))
+            rowHeight = max(rowHeight, size.height)
+            x += size.width + spacing
+            maxRowWidth = max(maxRowWidth, x - spacing)
+        }
+        
+        return (CGSize(width: maxRowWidth, height: y + rowHeight), positions)
+    }
+}
+
 struct NewTagSheet: View {
     @Binding var isPresented: Bool
     @Binding var name: String

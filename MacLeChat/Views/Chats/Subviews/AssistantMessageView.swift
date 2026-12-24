@@ -1,3 +1,5 @@
+/// Views/Chats/AssitantMessageView.Swift
+
 import Defaults
 import MarkdownUI
 import SwiftUI

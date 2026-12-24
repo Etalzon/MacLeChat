@@ -36,7 +36,6 @@ struct ChatView: View {
     @State private var fileProgress: [URL: Double] = [:]
     @State private var showAttachmentErrorAlert: Bool = false
     @State private var webSearchError: String? = nil
-    @State private var exportError: String?
     
     // Bouton ✨ Améliorer : assistant choisi, état d'attente et erreur éventuelle
     @AppStorage("textPromptAssistantModel") private var textPromptAssistantModel = ""
@@ -46,12 +45,6 @@ struct ChatView: View {
     @State private var skipPasteCheck = false
     
     private static let unavailableBaseURL = URL(fileURLWithPath: "/")
-
-    enum ExportFormat: String {
-        case markdown = "md"
-        case txt = "txt"
-        case pdf = "pdf"
-    }
 
     init() {
         let host = Defaults[.defaultHost]
@@ -63,7 +56,7 @@ struct ChatView: View {
     
     var body: some View {
         ScrollViewReader { proxy in
-            VStack {
+            VStack(spacing: 0) {
                 let visibleMessages = messageViewModel.messages.filter { !$0.isHidden }
                 
                 ScrollView {
@@ -102,6 +95,7 @@ struct ChatView: View {
                                 .symbolEffect(.pulse, options: .repeating, isActive: messageViewModel.loading == .generate)
                         }
                         .buttonStyle(.plain)
+                        .help("Aller en bas")
                         .padding(.trailing, 20)
                         .padding(.bottom, 10)
                         .transition(.scale.combined(with: .opacity))
@@ -156,21 +150,14 @@ struct ChatView: View {
         .navigationTitle(chatViewModel.activeChat?.name ?? "MacLeChat")
         .navigationSubtitle(chatViewModel.activeChat?.model ?? "Aucun modèle sélectionné")
         .toolbar {
+            // ✅ Icône Toggle Right Sidebar dans la barre de titre
             ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Markdown (.md)") { exportConversation(format: .markdown) }
-                    Button("Texte brut (.txt)") { exportConversation(format: .txt) }
-                    Button("PDF (.pdf)") { exportConversation(format: .pdf) }
-                } label: {
-                    Label("Exporter", systemImage: "square.and.arrow.up")
-                }
-                .disabled(chatViewModel.activeChat?.messages.contains(where: { !$0.isHidden }) != true)
-            }
-            
-            ToolbarItem(placement: .primaryAction) {
-                Button("Afficher les préférences", systemImage: "sidebar.trailing") {
+                Button(action: {
                     isPreferencesPresented.toggle()
+                }) {
+                    Image(systemName: "sidebar.trailing")
                 }
+                .help("Afficher/Masquer la barre latérale droite (préférences)")
             }
         }
         .inspector(isPresented: $isPreferencesPresented) {
@@ -203,16 +190,6 @@ struct ChatView: View {
         } message: {
             if let errorMessage = webSearchError {
                 Text(errorMessage)
-            }
-        }
-        .alert("Erreur d'export", isPresented: Binding(
-            get: { exportError != nil },
-            set: { if !$0 { exportError = nil } }
-        )) {
-            Button("OK", role: .cancel) { exportError = nil }
-        } message: {
-            if let exportError {
-                Text(exportError)
             }
         }
         .alert("Assistant de prompt", isPresented: Binding(
@@ -262,7 +239,6 @@ struct ChatView: View {
         .if(isLast) { view in view.padding(.bottom) }
     }
     
-    // ✅ NOUVEAU : Chips des prompts
     @ViewBuilder
     private var promptChipsRow: some View {
         if !promptDefinitions.isEmpty {
@@ -283,6 +259,7 @@ struct ChatView: View {
                             .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
+                        .help("Insérer le prompt « \(prompt.name) »")
                     }
                 }
                 .padding(.horizontal, 5)
@@ -293,11 +270,9 @@ struct ChatView: View {
     @ViewBuilder
     private var composerView: some View {
         VStack {
-            // ✅ NOUVEAU : Chips de prompts en haut
             promptChipsRow
             
             HStack(alignment: .bottom) {
-                // Bouton Fichier
                 Button(action: { isFileImporterPresented = true }) {
                     Image(systemName: "photo.on.rectangle")
                         .font(.system(size: 18, weight: .semibold))
@@ -308,6 +283,7 @@ struct ChatView: View {
                 }
                 .disabled(messageViewModel.loading == .generate)
                 .buttonStyle(.plain)
+                .help("Joindre un fichier ou une image")
                 .fileImporter(
                     isPresented: $isFileImporterPresented,
                     allowedContentTypes: [.image, .plainText, .text, .data, .folder],
@@ -331,7 +307,6 @@ struct ChatView: View {
                     }
                 }
 
-                // Bouton Micro
                 Button(action: {
                     if speechRecognizer.isRecording { speechRecognizer.stopTranscribing() } else { speechRecognizer.startTranscribing() }
                 }) {
@@ -344,8 +319,8 @@ struct ChatView: View {
                 }
                 .disabled(messageViewModel.loading == .generate)
                 .buttonStyle(.plain)
+                .help(speechRecognizer.isRecording ? "Arrêter la dictée" : "Dicter un message")
 
-                // Le champ de texte
                 SpellCheckedTextField(
                     text: $prompt,
                     fontSize: fontSize,
@@ -365,7 +340,6 @@ struct ChatView: View {
                 )
                 .disabled(messageViewModel.loading == .generate)
                 .onChange(of: prompt) { oldValue, newValue in
-                    // Texte venant de l'assistant : pas de conversion en pièce jointe
                     if skipPasteCheck { skipPasteCheck = false; return }
                     if newValue.count > 500 && (newValue.count - oldValue.count) > 500 {
                         let addedText = String(newValue.dropFirst(oldValue.count))
@@ -381,7 +355,6 @@ struct ChatView: View {
                 .onChange(of: speechRecognizer.transcription) { _, newValue in
                     if speechRecognizer.isRecording { prompt = newValue }
                 }
-                // Bouton ✨ Améliorer : réécrit le texte saisi avec l'assistant choisi
                 if !textPromptAssistantModel.isEmpty {
                     Button(action: improvePromptAction) {
                         Group {
@@ -405,7 +378,6 @@ struct ChatView: View {
                               || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
 
-                // Bouton Envoyer / Stop
                 Button(action: generateAction) {
                     Image(systemName: messageViewModel.loading == .generate ? "stop.fill" : "arrow.up")
                         .font(.system(size: 18, weight: .bold))
@@ -415,10 +387,10 @@ struct ChatView: View {
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .help(messageViewModel.loading == .generate ? "Arrêter la génération" : "Envoyer le message")
                 .disabled(prompt.isEmpty && selectedFileURLs.isEmpty && attachedTexts.isEmpty && messageViewModel.loading != .generate)
             }
             
-            // Footer (messages d'erreur)
             VStack(spacing: 4) {
                 if chatViewModel.loading != nil {
                     ProgressView().controlSize(.small)
@@ -428,6 +400,7 @@ struct ChatView: View {
                         Button("Réessayer", action: onActiveChatChanged)
                             .buttonStyle(.plain)
                             .foregroundStyle(.blue)
+                            .help("Réessayer de charger les modèles")
                     }.font(.callout)
                 } else if case .generate(let message) = messageViewModel.error {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -435,6 +408,7 @@ struct ChatView: View {
                         Button("Réessayer", action: regenerateAction)
                             .buttonStyle(.plain)
                             .foregroundStyle(.blue)
+                            .help("Relancer la génération")
                     }
                 } else if case .generateTitle(let message) = messageViewModel.error {
                     Text(message).foregroundStyle(.red).font(.callout)
@@ -446,7 +420,6 @@ struct ChatView: View {
             }
             .padding(.top, 4)
             
-            // Vignettes (fichiers et textes)
             if !selectedFileURLs.isEmpty || !attachedTexts.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 15) {
@@ -460,7 +433,10 @@ struct ChatView: View {
                                 
                                 Button(action: { self.attachedTexts.remove(at: index) }) {
                                     Image(systemName: "xmark.circle.fill").foregroundColor(.red).background(Circle().fill(Color(NSColor.windowBackgroundColor)))
-                                }.buttonStyle(.plain).offset(x: 5, y: -5)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Retirer ce texte")
+                                .offset(x: 5, y: -5)
                             }
                         }
                         
@@ -487,7 +463,10 @@ struct ChatView: View {
                                     fileProgress[url] = nil
                                 }) {
                                     Image(systemName: "xmark.circle.fill").foregroundColor(.red).background(Circle().fill(Color(NSColor.windowBackgroundColor)))
-                                }.buttonStyle(.plain).offset(x: 5, y: -5)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Retirer ce fichier")
+                                .offset(x: 5, y: -5)
                             }
                         }
                     }
@@ -525,7 +504,6 @@ struct ChatView: View {
         NSPasteboard.general.setString(content, forType: .string)
     }
 
-    // ✅ NOUVEAU : Insère le prompt dans le champ
     private func applyPrompt(_ prompt: PromptDefinition) {
         if self.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             self.prompt = prompt.content
@@ -534,41 +512,6 @@ struct ChatView: View {
         }
         DispatchQueue.main.async {
             isFocused = true
-        }
-    }
-
-    private func exportConversation(format: ExportFormat) {
-        guard let chat = chatViewModel.activeChat else { return }
-        
-        let panel = NSSavePanel()
-        
-        switch format {
-        case .markdown:
-            panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
-        case .txt:
-            panel.allowedContentTypes = [.plainText]
-        case .pdf:
-            panel.allowedContentTypes = [.pdf]
-        }
-        
-        panel.nameFieldStringValue = "\(chat.name).\(format.rawValue)"
-        panel.canCreateDirectories = true
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        
-        do {
-            switch format {
-            case .markdown:
-                let content = ConversationExporter.markdown(for: chat)
-                try content.write(to: url, atomically: true, encoding: .utf8)
-            case .txt:
-                let content = ConversationExporter.text(for: chat)
-                try content.write(to: url, atomically: true, encoding: .utf8)
-            case .pdf:
-                let content = ConversationExporter.text(for: chat)
-                try ConversationExporter.writePDF(content, to: url)
-            }
-        } catch {
-            exportError = error.localizedDescription
         }
     }
     
@@ -683,7 +626,6 @@ struct ChatView: View {
                 if let existingPrompt = finalPromptForAI { finalPromptForAI = existingPrompt + "\n\n---\n\n" + filesString } else { finalPromptForAI = filesString }
             }
             
-            // ✅ Consigne stricte pour citer les sources
             if let webContext = webSearchContext {
                 let citationInstruction = "\n\n---\nIMPORTANT : À la fin de ta réponse, liste impérativement les sources que tu as utilisées. Formate chaque source sous forme de lien Markdown cliquable, par exemple : [Titre de la source](URL).\n"
                 
@@ -707,7 +649,6 @@ struct ChatView: View {
         }
     }
     
-    // Améliore le texte saisi avec l'assistant ; l'utilisateur relit avant d'envoyer
     private func improvePromptAction() {
         guard let activeChat = chatViewModel.activeChat else { return }
         let original = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -724,7 +665,6 @@ struct ChatView: View {
             await MainActor.run {
                 isImprovingPrompt = false
                 if let improved {
-                    // Remplace le texte seulement s'il n'a pas été modifié entre-temps
                     if prompt.trimmingCharacters(in: .whitespacesAndNewlines) == original {
                         if improved != prompt { skipPasteCheck = true }
                         prompt = improved
@@ -756,7 +696,6 @@ struct ChatView: View {
         prompt = ""
     }
 
-    // Décide si un message part vers Mirage (image) ou vers le modèle texte (internal pour les tests)
     static func isImageGenerationRequest(_ prompt: String) -> Bool {
         let normalizedPrompt = prompt
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
@@ -775,15 +714,10 @@ struct ChatView: View {
         ]
         let length = normalizedPrompt.count
         
-        // 1. Verbes de dessin : toujours une image, sauf message très long
         if drawingVerbs.contains(firstWord) { return length <= 300 }
-        
-        // 2. Verbes de création : image seulement si un mot visuel est dans les 6 premiers mots
         if creationVerbs.contains(firstWord) {
             return words.prefix(6).contains(where: { visualWords.contains($0) })
         }
-        
-        // 3. Mot visuel seul : image seulement pour un message court
         return length <= 120 && words.contains(where: { visualWords.contains($0) })
     }
 
