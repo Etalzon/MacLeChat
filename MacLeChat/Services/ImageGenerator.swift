@@ -12,37 +12,30 @@ final class ImageGenerator {
     var isGenerating: Bool = false
     var progress: Double = 0.0
     var lastError: String?
+    var loadedModelName: String?
     
-    // Lu à chaque utilisation : le chemin peut changer dans les préférences
-    private var modelDirectory: String { DiffusionModelsLocation.directoryPath }
     private var engine: Engine?
-    private var loadedModelName: String?
     
-    // Tâche qui libère le moteur après un temps d'inactivité (pour pouvoir éjecter le SSD)
-    private var unloadTask: Task<Void, Never>?
-    
-    // Vrai tant que le moteur Mirage garde les fichiers du SSD ouverts
-    var isModelLoaded: Bool { engine != nil }
+    private var modelDirectory: String {
+        let stored = UserDefaults.standard.string(forKey: "diffusionModelDirectory")
+            ?? "/Volumes/Samsung 1T/OllaModel"
+        let trimmed = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "/Volumes/Samsung 1T/OllaModel" : trimmed
+    }
     
     private init() {}
     
     private func loadEngine() async throws -> Engine {
-        let selectedModel = UserDefaults.standard.string(forKey: "selectedDiffusionModel") ?? "z-image-turbo-Q3_K_M.gguf"
+        let selectedModel = UserDefaults.standard.string(forKey: "selectedDiffusionModel")
+            ?? "z-image-turbo-Q3_K_M.gguf"
         
         if let existing = engine, loadedModelName == selectedModel {
             return existing
         }
+        
         let fm = FileManager.default
-        
-        // Le SSD doit être branché : aucun modèle n'est stocké sur le Mac
-        guard DiffusionModelsLocation.isAvailable else {
-            throw NSError(domain: "Mirage", code: 404,
-                          userInfo: [NSLocalizedDescriptionKey: "Dossier des modèles introuvable : \(modelDirectory). Vérifiez que le SSD est branché."])
-        }
-        
-        // ✅ Détection du type de modèle
         let isSakuraOrQwen = selectedModel.localizedCaseInsensitiveContains("sakura")
-        || selectedModel.localizedCaseInsensitiveContains("qwen")
+            || selectedModel.localizedCaseInsensitiveContains("qwen")
         
         let diffusionURL = URL(fileURLWithPath: "\(modelDirectory)/\(selectedModel)")
         
@@ -50,7 +43,6 @@ final class ImageGenerator {
         let encoderURL: URL
         
         if isSakuraOrQwen {
-            // Fichiers Qwen-Image 2.1 / Sakura
             vaeURL = URL(fileURLWithPath: "\(modelDirectory)/qwen_image_2.1_vae_bf16.safetensors")
             
             let encoderCandidates = [
@@ -63,7 +55,6 @@ final class ImageGenerator {
                 .first(where: { fm.fileExists(atPath: $0.path) }) {
                 encoderURL = found
             } else {
-                // Recherche générique d'un encodeur Qwen3VL/Sakura
                 let contents = (try? fm.contentsOfDirectory(
                     at: URL(fileURLWithPath: modelDirectory),
                     includingPropertiesForKeys: nil
@@ -79,12 +70,10 @@ final class ImageGenerator {
                 }
             }
         } else {
-            // Fichiers Z-Image-Turbo d'origine
             vaeURL = URL(fileURLWithPath: "\(modelDirectory)/ae.safetensors")
             encoderURL = URL(fileURLWithPath: "\(modelDirectory)/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")
         }
         
-        // Vérification existence + accès lecture
         for url in [diffusionURL, vaeURL, encoderURL] {
             var isDirectory: ObjCBool = false
             guard fm.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
@@ -127,12 +116,7 @@ final class ImageGenerator {
         isGenerating = true
         progress = 0.0
         lastError = nil
-        // Une génération démarre : on annule la libération programmée
-        unloadTask?.cancel()
-        defer {
-            isGenerating = false
-            scheduleUnload()
-        }
+        defer { isGenerating = false }
         
         do {
             let engine = try await loadEngine()
@@ -162,16 +146,6 @@ final class ImageGenerator {
             Mirage.setProgressCallback(nil)
             throw NSError(domain: "Mirage", code: 500,
                           userInfo: [NSLocalizedDescriptionKey: detail])
-        }
-    }
-    
-    // Programme la libération du moteur 60 s après la dernière génération
-    private func scheduleUnload() {
-        unloadTask?.cancel()
-        unloadTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(60))
-            guard !Task.isCancelled else { return }
-            self?.unload()
         }
     }
     

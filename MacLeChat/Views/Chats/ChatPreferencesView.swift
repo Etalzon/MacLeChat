@@ -3,6 +3,7 @@
 import SwiftUI
 import OllamaKit
 import Defaults
+import AppKit
 
 struct ChatPreferencesView: View {
     @Environment(ChatViewModel.self) private var chatViewModel
@@ -15,6 +16,9 @@ struct ChatPreferencesView: View {
     @State private var descriptionDraft: String = ""
     
     @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
+    @AppStorage("diffusionModelDirectory") private var diffusionModelDirectory = "/Volumes/Samsung 1T/OllaModel"
+    @AppStorage("imagePromptAssistantModel") private var imagePromptAssistantModel = ""
+    @AppStorage("textPromptAssistantModel") private var textPromptAssistantModel = ""
     
     @AppStorage("imageResolution") private var imageResolution: Int = 512
     @AppStorage("imageSteps") private var imageSteps: Int = 4
@@ -22,6 +26,17 @@ struct ChatPreferencesView: View {
     
     @AppStorage("isMirageExpanded") private var isMirageExpanded: Bool = true
     @AppStorage("isTextParamsExpanded") private var isTextParamsExpanded: Bool = true
+    
+    @State private var imageGenerator = ImageGenerator.shared
+    
+    private let excludedModels: Set<String> = [
+        "mimo-v2.6:latest",
+        "deepseek-r1:14b"
+    ]
+    
+    private var selectableModels: [String] {
+        chatViewModel.models.filter { !excludedModels.contains($0) }
+    }
     
     var body: some View {
         if let activeChat = chatViewModel.activeChat {
@@ -55,6 +70,7 @@ struct ChatPreferencesView: View {
                         
                         if isMirageExpanded {
                             VStack(alignment: .leading, spacing: 16) {
+                                // Modèle de diffusion
                                 VStack(alignment: .leading, spacing: 4) {
                                     Picker("Modèle de diffusion", selection: $selectedDiffusionModel) {
                                         if chatViewModel.diffusionModels.isEmpty {
@@ -67,10 +83,63 @@ struct ChatPreferencesView: View {
                                     }
                                     .labelsHidden()
                                     .frame(maxWidth: .infinity, alignment: .trailing)
-                                    
-                                    diffusionFolderView
                                 }
                                 
+                                // Dossier des modèles
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Dossier des modèles")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    
+                                    HStack(spacing: 8) {
+                                        TextField("/Volumes/Samsung 1T/OllaModel", text: $diffusionModelDirectory)
+                                            .textFieldStyle(.roundedBorder)
+                                        
+                                        Button("Choisir…") {
+                                            chooseDiffusionFolder()
+                                        }
+                                        .buttonStyle(.plain)
+                                        .foregroundStyle(Color.accentColor)
+                                    }
+                                }
+                                
+                                // Libérer le modèle
+                                HStack(spacing: 12) {
+                                    let isLoaded = imageGenerator.loadedModelName != nil
+                                    
+                                    Button("Libérer le modèle") {
+                                        imageGenerator.unload()
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(isLoaded ? Color.accentColor : .secondary)
+                                    .disabled(!isLoaded)
+                                    
+                                    Text(isLoaded ? "Modèle chargé" : "Modèle libéré")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                
+                                // Assistant de prompt (Ollama)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Assistant de prompt (Ollama)")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    
+                                    Picker("Assistant de prompt (Ollama)", selection: $imagePromptAssistantModel) {
+                                        Text("Aucun").tag("")
+                                        ForEach(selectableModels, id: \.self) { model in
+                                            Text("✨ \(model)").tag(model)
+                                        }
+                                    }
+                                    .labelsHidden()
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                                    
+                                    Text("Le modèle choisi améliore votre demande avant l'envoi à Mirage. Le générateur d'images reste le fichier .gguf ci-dessus.")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                
+                                // Résolution
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack {
                                         Text("Résolution")
@@ -86,6 +155,7 @@ struct ChatPreferencesView: View {
                                     .pickerStyle(.segmented)
                                 }
                                 
+                                // Étapes
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack {
                                         Text("Étapes")
@@ -103,6 +173,7 @@ struct ChatPreferencesView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 
+                                // Prompt Négatif
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("Prompt négatif (à éviter)")
                                         .font(.subheadline)
@@ -168,6 +239,26 @@ struct ChatPreferencesView: View {
                         }
                         
                         modelDescriptionView(for: chat.model)
+                        
+                        // Assistant de prompt (texte)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Assistant de prompt (texte)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            
+                            Picker("Assistant de prompt (texte)", selection: $textPromptAssistantModel) {
+                                Text("Aucun").tag("")
+                                ForEach(selectableModels, id: \.self) { model in
+                                    Text("✨ \(model)").tag(model)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            
+                            Text("Choisissez un petit modèle sans réflexion (ex. gemma3:4b). Le bouton ✨ de la zone de saisie réécrit votre message ; vous le relisez avant l'envoi.")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                         
                         hostRowView(for: chat)
                         
@@ -394,11 +485,17 @@ struct ChatPreferencesView: View {
     
     // MARK: - Helpers
     
-    @ViewBuilder
-    private var diffusionFolderView: some View {
-        Text("Dossier : /Volumes/Samsung 1T/OllaModel")
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+    private func chooseDiffusionFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: diffusionModelDirectory)
+        
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        diffusionModelDirectory = url.path
+        ImageGenerator.shared.unload()
+        chatViewModel.fetchDiffusionModels()
     }
     
     private func applyHostAndRefresh(for chat: Chat) {
@@ -534,7 +631,6 @@ struct ModelPickerView: View {
     @Binding var selection: String
     var currentModel: String
     
-    // ✅ Modèles masqués dans la liste
     private let excludedModels: Set<String> = [
         "mimo-v2.6:latest",
         "deepseek-r1:14b"
@@ -550,8 +646,6 @@ struct ModelPickerView: View {
                 let fallbackLabel = capabilityIcon(for: currentModel) + " " + currentModel
                 Text(fallbackLabel).tag(currentModel)
             } else {
-                // Si le modèle actuellement sélectionné fait partie des exclus, on le garde
-                // uniquement pour que le Picker affiche une valeur valide.
                 if excludedModels.contains(selection) && !selection.isEmpty {
                     let currentLabel = capabilityIcon(for: selection) + " " + selection + " (actuel)"
                     Text(currentLabel).tag(selection)

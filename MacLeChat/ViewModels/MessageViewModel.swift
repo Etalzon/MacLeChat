@@ -22,6 +22,39 @@ final class MessageViewModel {
         self.modelContext = modelContext
     }
     
+    private func cleanResponse(_ text: String) -> String {
+        var result = text.replacingOccurrences(of: "_CANCELLED_", with: "")
+        
+        if let closeRange = result.range(of: "</think>", options: .backwards) {
+            let after = String(result[closeRange.upperBound...])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            
+            if !after.isEmpty {
+                return after
+            }
+            
+            result = result.replacingOccurrences(of: "<think>", with: "")
+            result = result.replacingOccurrences(of: "</think>", with: "")
+            let fallback = result.trimmingCharacters(in: .whitespacesAndNewlines)
+            return fallback.isEmpty
+                ? "⚠️ Réponse vide : le modèle a terminé dans sa phase de réflexion. Relancez ou reformulez la demande."
+                : fallback
+        }
+        
+        if result.contains("<think>") {
+            result = result.replacingOccurrences(of: "<think>", with: "")
+            let fallback = result.trimmingCharacters(in: .whitespacesAndNewlines)
+            return fallback.isEmpty
+                ? "⚠️ Réponse vide : réflexion interrompue. Relancez ou augmentez le contexte."
+                : fallback
+        }
+        
+        let cleaned = result.trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty
+            ? "⚠️ Réponse vide. Relancez la génération."
+            : cleaned
+    }
+    
     func load(of chat: Chat?) {
         guard let chat = chat else { return }
         let chatId = chat.id
@@ -59,7 +92,6 @@ final class MessageViewModel {
         modelContext.insert(newMessage)
         self.messages.append(newMessage)
         
-        // ✅ NOUVEAU : Renommage instantané du chat avec le début du prompt
         if activeChat.name == "New Chat" || activeChat.name.isEmpty || activeChat.name == "Nouvelle conversation" {
             let shortTitle = prompt.prefix(40).trimmingCharacters(in: .whitespacesAndNewlines)
             activeChat.name = String(shortTitle) + (prompt.count > 40 ? "…" : "")
@@ -78,40 +110,53 @@ final class MessageViewModel {
                 }
                 
                 for msg in self.messages {
-                    if let response = msg.response, response.contains("_CANCELLED_") { continue }
                     let contentToSend = msg.fullPrompt ?? msg.prompt
                     requestMessages.append(OKChatRequestData.Message(role: .user, content: contentToSend, images: msg.imagesBase64))
                     if let response = msg.response {
-                        requestMessages.append(OKChatRequestData.Message(role: .assistant, content: response))
+                        let cleaned = cleanResponse(response)
+                        if !cleaned.isEmpty {
+                            requestMessages.append(OKChatRequestData.Message(role: .assistant, content: cleaned))
+                        }
                     }
                 }
                 
                 let request = OKChatRequestData(model: activeChat.model, messages: requestMessages)
                 
                 for try await chunk in ollamaKit.chat(data: request) {
-                    if Task.isCancelled || currentGenerationID != myGenerationID { return }
+                    if Task.isCancelled || currentGenerationID != myGenerationID {
+                        if !tempResponse.isEmpty {
+                            newMessage.response = cleanResponse(tempResponse)
+                            activeChat.modifiedAt = .now
+                            try? modelContext.save()
+                        }
+                        return
+                    }
                     
                     tempResponse = tempResponse + (chunk.message?.content ?? "")
                     
                     if chunk.done {
-                        newMessage.response = tempResponse
+                        newMessage.response = cleanResponse(tempResponse)
                         activeChat.modifiedAt = .now
                         tempResponse = ""
+                        try? modelContext.save()
                         if self.messages.count == 1 { generateTitle(ollamaKit, activeChat: activeChat) }
                     }
                 }
                 
                 if currentGenerationID == myGenerationID && !tempResponse.isEmpty {
                     if tempResponse.matches(of: /<\/?think>/).count == 1 { tempResponse += "\n</think>\n" }
-                    if tempResponse.matches(of: /```/).count % 2 == 1 { tempResponse += "\n```\n" } else { tempResponse += "\n\n---\n" }
-                    tempResponse += "\n_CANCELLED_"
-                    newMessage.response = tempResponse
+                    if tempResponse.matches(of: /```/).count % 2 == 1 { tempResponse += "\n```\n" }
+                    newMessage.response = cleanResponse(tempResponse)
                     activeChat.modifiedAt = .now
+                    try? modelContext.save()
                     tempResponse = ""
                 }
             } catch {
                 if currentGenerationID == myGenerationID {
                     self.error = .generate(error.localizedDescription)
+                    newMessage.response = "Erreur : \(error.localizedDescription)"
+                    activeChat.modifiedAt = .now
+                    try? modelContext.save()
                 }
             }
         }
@@ -135,31 +180,59 @@ final class MessageViewModel {
             defer { self.loading = nil }
             
             do {
-                let data = lastMessage.toOKChatRequestData(messages: self.messages)
+                var requestMessages = [OKChatRequestData.Message]()
                 
-                for try await chunk in ollamaKit.chat(data: data) {
-                    if Task.isCancelled || currentGenerationID != myGenerationID { return }
+                if let systemPrompt = activeChat.systemPrompt, !systemPrompt.isEmpty {
+                    requestMessages.append(OKChatRequestData.Message(role: .system, content: systemPrompt))
+                }
+                
+                for msg in self.messages {
+                    let contentToSend = msg.fullPrompt ?? msg.prompt
+                    requestMessages.append(OKChatRequestData.Message(role: .user, content: contentToSend, images: msg.imagesBase64))
+                    if let response = msg.response {
+                        let cleaned = cleanResponse(response)
+                        if !cleaned.isEmpty {
+                            requestMessages.append(OKChatRequestData.Message(role: .assistant, content: cleaned))
+                        }
+                    }
+                }
+                
+                let request = OKChatRequestData(model: activeChat.model, messages: requestMessages)
+                
+                for try await chunk in ollamaKit.chat(data: request) {
+                    if Task.isCancelled || currentGenerationID != myGenerationID {
+                        if !tempResponse.isEmpty {
+                            lastMessage.response = cleanResponse(tempResponse)
+                            activeChat.modifiedAt = .now
+                            try? modelContext.save()
+                        }
+                        return
+                    }
                     
                     tempResponse = tempResponse + (chunk.message?.content ?? "")
                     
                     if chunk.done {
-                        lastMessage.response = tempResponse
+                        lastMessage.response = cleanResponse(tempResponse)
                         activeChat.modifiedAt = .now
                         tempResponse = ""
+                        try? modelContext.save()
                     }
                 }
                 
                 if currentGenerationID == myGenerationID && !tempResponse.isEmpty {
                     if tempResponse.matches(of: /<\/?think>/).count == 1 { tempResponse += "\n</think>\n" }
-                    if tempResponse.matches(of: /```/).count % 2 == 1 { tempResponse += "\n```\n" } else { tempResponse += "\n\n---\n" }
-                    tempResponse += "\n_CANCELLED_"
-                    lastMessage.response = tempResponse
+                    if tempResponse.matches(of: /```/).count % 2 == 1 { tempResponse += "\n```\n" }
+                    lastMessage.response = cleanResponse(tempResponse)
                     activeChat.modifiedAt = .now
+                    try? modelContext.save()
                     tempResponse = ""
                 }
             } catch {
                 if currentGenerationID == myGenerationID {
                     self.error = .generate(error.localizedDescription)
+                    lastMessage.response = "Erreur : \(error.localizedDescription)"
+                    activeChat.modifiedAt = .now
+                    try? modelContext.save()
                 }
             }
         }
@@ -169,7 +242,8 @@ final class MessageViewModel {
         var requestMessages = [OKChatRequestData.Message]()
         for message in messages {
             let userMessage = OKChatRequestData.Message(role: .user, content: message.prompt)
-            let assistantMessage = OKChatRequestData.Message(role: .assistant, content: message.response ?? "")
+            let cleanedResponse = cleanResponse(message.response ?? "")
+            let assistantMessage = OKChatRequestData.Message(role: .assistant, content: cleanedResponse)
             requestMessages.append(userMessage)
             requestMessages.append(assistantMessage)
         }
@@ -205,10 +279,15 @@ final class MessageViewModel {
         
         currentGenerationID = UUID()
         
-        if let lastMessage = self.messages.last, lastMessage.response == nil {
-            modelContext.delete(lastMessage)
-            self.messages.removeLast()
-            try? modelContext.save()
+        if let lastMessage = self.messages.last {
+            if lastMessage.response == nil && !tempResponse.isEmpty {
+                lastMessage.response = cleanResponse(tempResponse)
+                try? modelContext.save()
+            } else if lastMessage.response == nil {
+                modelContext.delete(lastMessage)
+                self.messages.removeLast()
+                try? modelContext.save()
+            }
         }
         
         self.tempResponse = ""
@@ -241,11 +320,9 @@ final class MessageViewModel {
         modelContext.insert(newMessage)
         self.messages.append(newMessage)
         
-        // ✅ Lecture des paramètres d'image (y compris le prompt négatif)
         let width = UserDefaults.standard.integer(forKey: "imageResolution") > 0 ? UserDefaults.standard.integer(forKey: "imageResolution") : 512
         let steps = UserDefaults.standard.integer(forKey: "imageSteps") > 0 ? UserDefaults.standard.integer(forKey: "imageSteps") : 4
         let negativePrompt = UserDefaults.standard.string(forKey: "negativePrompt") ?? ""
-        // Assistant de prompt (Ollama) : "" = désactivé
         let assistantModel = UserDefaults.standard.string(forKey: "imagePromptAssistantModel") ?? ""
         let host = activeChat.host ?? Defaults[.defaultHost]
         
@@ -253,13 +330,11 @@ final class MessageViewModel {
             defer { self.loading = nil }
             
             do {
-                // Assistant de prompt : Ollama réécrit la demande en prompt d'image détaillé
                 var promptForMirage = prompt
                 var promptNote: String? = nil
                 if !assistantModel.isEmpty, let ollamaKit {
                     self.tempResponse = "Amélioration du prompt…"
                     let enhanced = try? await self.enhanceImagePrompt(prompt, model: assistantModel, ollamaKit: ollamaKit)
-                    // Libère la mémoire d'Ollama avant de lancer Mirage
                     await self.unloadOllamaModel(assistantModel, host: host)
                     guard !Task.isCancelled, currentGenerationID == myGenerationID else { return }
                     if let enhanced, !enhanced.isEmpty {
@@ -272,7 +347,7 @@ final class MessageViewModel {
                 
                 let cgImage = try await ImageGenerator.shared.generate(
                     prompt: promptForMirage,
-                    negativePrompt: negativePrompt, // ✅ Transmission ici
+                    negativePrompt: negativePrompt,
                     width: width,
                     height: width,
                     steps: steps
@@ -290,7 +365,6 @@ final class MessageViewModel {
                                   userInfo: [NSLocalizedDescriptionKey: "Impossible de convertir l'image."])
                 }
                 
-                // Texte affiché sous l'image : demande d'origine, prompt amélioré et remarque éventuelle
                 var responseText = "Image générée : \(prompt)"
                 if promptForMirage != prompt { responseText += "\n\nPrompt utilisé : \(promptForMirage)" }
                 if let promptNote { responseText += "\n\n\(promptNote)" }
@@ -314,8 +388,8 @@ final class MessageViewModel {
             }
         }
     }
+    
     // MARK: - Assistant de prompt d'image (Ollama)
-    // Demande au modèle choisi de réécrire la demande en prompt d'image détaillé
     private func enhanceImagePrompt(_ userPrompt: String, model: String, ollamaKit: OllamaKit) async throws -> String {
         let instruction = "You write prompts for a text-to-image model. Rewrite the user's request as one single detailed English prompt: subject, setting, lighting, camera or art style, mood. Maximum 80 words. Reply with the prompt only, without quotes, titles or explanations."
         let request = OKChatRequestData(model: model, messages: [
@@ -329,13 +403,11 @@ final class MessageViewModel {
             result += chunk.message?.content ?? ""
         }
         
-        // Retire le raisonnement éventuel (<think>…</think>) et les guillemets autour du prompt
         let withoutThinking = result.replacing(/<think>[\s\S]*?<\/think>/, with: "")
         let cleaned = withoutThinking.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"“”")))
         return String(cleaned.prefix(1000))
     }
     
-    // Décharge un modèle de la mémoire d'Ollama (keep_alive = 0)
     private func unloadOllamaModel(_ model: String, host: String) async {
         guard let baseURL = URL(string: host) else { return }
         var request = URLRequest(url: baseURL.appendingPathComponent("api/generate"))
@@ -347,7 +419,6 @@ final class MessageViewModel {
         _ = try? await URLSession.shared.data(for: request)
     }
     
-    // Améliore le texte saisi avec le modèle assistant, puis le décharge d'Ollama (nil si échec)
     func improveTextPrompt(_ text: String, model: String, ollamaKit: OllamaKit, host: String) async -> String? {
         let instruction = "Tu améliores des messages destinés à un assistant IA. Réécris le message de l'utilisateur pour le rendre précis et structuré, sans changer son sens et dans la même langue. Ne réponds pas à la demande. Réponds uniquement avec le message amélioré, sans guillemets ni commentaire."
         let request = OKChatRequestData(model: model, messages: [
@@ -366,7 +437,6 @@ final class MessageViewModel {
         }
         await unloadOllamaModel(model, host: host)
         
-        // Retire le raisonnement éventuel (<think>…</think>)
         let withoutThinking = result.replacing(/<think>[\s\S]*?<\/think>/, with: "")
         let cleaned = withoutThinking.trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? nil : cleaned
