@@ -14,6 +14,7 @@ Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
 
 ### 🧠 Intelligence Artificielle
 - **Chat avec Ollama** : Dialoguez avec vos modèles locaux (`llama3`, `qwen`, `gemma`, etc.) sans aucune connexion internet.
+- **Qwen4 via llama.cpp** : MacLeChat lance `llama-server` à la demande pour les modèles en deux fichiers (GGUF + engram).
 - **Génération d'images (Mirage)** : Générez des images en local via des modèles de diffusion au format `.gguf` (Z-Image-Turbo, Flux, SDXL, etc.).
 - **Personas (Rôles)** : Utilisez des rôles pré-définis (Développeur, Écrivain, Plan de développement) avec leurs propres prompts système.
 - **Assistants de prompt (Optionnel)** : Un petit modèle Ollama peut réécrire vos demandes pour les images, et le bouton ✨ améliore votre message avant envoi.
@@ -55,6 +56,7 @@ Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
 
 - **macOS** : 14.0 (Sonoma) ou ultérieur.
 - **Ollama** : Installé et en cours d'exécution sur votre machine.
+- *(Optionnel)* **llama.cpp** (`brew install llama.cpp`) et les deux fichiers Qwen4 dans `/Volumes/Samsung 1T/OllaModel/HuggingFace` (journal : `/tmp/llama-server.log`).
 - **Xcode** : 16+ pour compiler le projet.
 - *(Optionnel)* Un modèle de diffusion `.gguf` (ex: Z-Image-Turbo) et un encodeur de texte dans un dossier local pour la génération d'images.
 
@@ -177,6 +179,7 @@ R : Oui, à 100%. Seule la fonction "Recherche Web" (si activée) nécessite une
 - [x] Chemin des modèles de diffusion configurable
 - [x] Assistant de prompt pour les images (modèle Ollama, panneau Mirage)
 - [x] Bouton ✨ Améliorer : assistant de prompt pour le texte saisi
+- [x] Prise en charge de Qwen4 avec `llama-server`
 
 ---
 

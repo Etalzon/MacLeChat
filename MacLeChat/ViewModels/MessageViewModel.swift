@@ -55,6 +55,30 @@ final class MessageViewModel {
             : cleaned
     }
     
+    // MARK: - Choix du serveur (Ollama ou llama-server)
+    nonisolated private func responseStream(_ ollamaKit: OllamaKit, request: OKChatRequestData) -> AsyncThrowingStream<(content: String, done: Bool), Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    if request.model == LlamaServerService.modelName {
+                        for try await text in LlamaServerService().chat(messages: request.messages) {
+                            continuation.yield((content: text, done: false))
+                        }
+                    } else {
+                        for try await chunk in ollamaKit.chat(data: request) {
+                            continuation.yield((content: chunk.message?.content ?? "", done: chunk.done))
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            // Annulation transmise au serveur
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+    
     func load(of chat: Chat?) {
         guard let chat = chat else { return }
         let chatId = chat.id
@@ -122,7 +146,8 @@ final class MessageViewModel {
                 
                 let request = OKChatRequestData(model: activeChat.model, messages: requestMessages)
                 
-                for try await chunk in ollamaKit.chat(data: request) {
+                // Flux Ollama ou llama-server selon le modèle
+                for try await chunk in responseStream(ollamaKit, request: request) {
                     if Task.isCancelled || currentGenerationID != myGenerationID {
                         if !tempResponse.isEmpty {
                             newMessage.response = cleanResponse(tempResponse)
@@ -132,7 +157,8 @@ final class MessageViewModel {
                         return
                     }
                     
-                    tempResponse = tempResponse + (chunk.message?.content ?? "")
+                    // Texte reçu
+                    tempResponse = tempResponse + chunk.content
                     
                     if chunk.done {
                         newMessage.response = cleanResponse(tempResponse)
@@ -199,7 +225,8 @@ final class MessageViewModel {
                 
                 let request = OKChatRequestData(model: activeChat.model, messages: requestMessages)
                 
-                for try await chunk in ollamaKit.chat(data: request) {
+                // Flux Ollama ou llama-server selon le modèle
+                for try await chunk in responseStream(ollamaKit, request: request) {
                     if Task.isCancelled || currentGenerationID != myGenerationID {
                         if !tempResponse.isEmpty {
                             lastMessage.response = cleanResponse(tempResponse)
@@ -209,7 +236,8 @@ final class MessageViewModel {
                         return
                     }
                     
-                    tempResponse = tempResponse + (chunk.message?.content ?? "")
+                    // Texte reçu
+                    tempResponse = tempResponse + chunk.content
                     
                     if chunk.done {
                         lastMessage.response = cleanResponse(tempResponse)

@@ -91,8 +91,12 @@ final class ChatViewModel {
                     }
                 }
 
+                // Modèle servi par llama-server, s'il est lancé
+                let llamaModels = await llamaServerModels()
+                
                 await MainActor.run {
-                    self.models = modelNames
+                    // Modèles Ollama + llama-server
+                    self.models = modelNames + llamaModels
                     self.imagePromptModels = promptModelNames
 
                     if case .fetchModels = self.error {
@@ -102,16 +106,26 @@ final class ChatViewModel {
                     self.loading = nil
                 }
             } catch {
+                // llama-server reste utilisable si Ollama est fermé
+                let llamaModels = await llamaServerModels()
+
                 await MainActor.run {
-                    self.error = .fetchModels(
-                        NetworkErrorMessage.describe(error, service: "Ollama")
-                    )
+                    self.models = llamaModels
+                    self.error = llamaModels.isEmpty
+                        ? .fetchModels(NetworkErrorMessage.describe(error, service: "Ollama"))
+                        : nil
                     self.loading = nil
                 }
             }
         }
     }
 
+    // MARK: - Modèle llama-server
+    private func llamaServerModels() async -> [String] {
+        // Visible dès que les fichiers sont présents
+        LlamaServerManager.shared.isInstalled ? [LlamaServerService.modelName] : []
+    }
+    
     // MARK: - Modèles de diffusion
 
     func fetchDiffusionModels() {
@@ -316,9 +330,16 @@ final class ChatViewModel {
         var summary = ""
 
         do {
-            for try await chunk in ollamaKit.chat(data: request) {
-                if let content = chunk.message?.content {
-                    summary += content
+            // Résumé via llama-server ou Ollama selon le modèle
+            if chat.model == LlamaServerService.modelName {
+                for try await text in LlamaServerService().chat(messages: requestMessages) {
+                    summary += text
+                }
+            } else {
+                for try await chunk in ollamaKit.chat(data: request) {
+                    if let content = chunk.message?.content {
+                        summary += content
+                    }
                 }
             }
         } catch {
@@ -327,7 +348,10 @@ final class ChatViewModel {
             )
             return
         }
-
+        
+        // Retire la réflexion du modèle avant d'enregistrer le résumé
+        summary = summary.replacing(/<think>[\s\S]*?<\/think>/, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         let newChat = Chat(model: chat.model)
         newChat.name = "\(chat.name) (Suite Résumé)"
         newChat.host = chat.host
