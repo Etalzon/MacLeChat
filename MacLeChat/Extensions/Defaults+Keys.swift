@@ -28,7 +28,10 @@ extension Defaults.Keys {
     static let promptDefinitions = Key<[PromptDefinition]>("promptDefinitions", default: PromptDefinition.defaults)
     static let hiddenDiffusionModels = Key<[String]>("hiddenDiffusionModels", default: [])
     // Dossier des modèles d'images (SSD externe, peut être un lien symbolique)
-    static let diffusionModelsPath = Key<String>("diffusionModelsPath", default: "/Volumes/Samsung 1T/OllaModel")
+    static let diffusionModelsPath = Key<String>(
+        "diffusionModelsPath",
+        default: "/Volumes/Samsung 1T/OllaModel/Model_Generation_image_Mirage"
+    )
 }
 
 // MARK: - Dossier des modèles d'images

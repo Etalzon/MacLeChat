@@ -16,7 +16,7 @@ struct ChatPreferencesView: View {
     @State private var descriptionDraft: String = ""
     
     @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
-    @AppStorage("diffusionModelDirectory") private var diffusionModelDirectory = "/Volumes/Samsung 1T/OllaModel"
+    @AppStorage("diffusionModelsPath") private var diffusionModelDirectory = "/Volumes/Samsung 1T/OllaModel/Model_Generation_image_Mirage"
     @AppStorage("imagePromptAssistantModel") private var imagePromptAssistantModel = ""
     @AppStorage("textPromptAssistantModel") private var textPromptAssistantModel = ""
     
@@ -74,7 +74,7 @@ struct ChatPreferencesView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Picker("Modèle de diffusion", selection: $selectedDiffusionModel) {
                                         if chatViewModel.diffusionModels.isEmpty {
-                                            Text("Aucun fichier .gguf trouvé").tag("")
+                                            Text("Aucun modèle trouvé").tag("")
                                         } else {
                                             ForEach(chatViewModel.diffusionModels, id: \.self) { model in
                                                 Text("🎨 \(model)").tag(model)

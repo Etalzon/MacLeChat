@@ -9,15 +9,15 @@ import OllamaKit
 @Observable
 final class ChatViewModel {
     private var modelContext: ModelContext
-    
+
     var chats: [Chat] = []
     var activeChat: Chat?
     var selectedChats: Set<Chat> = []
     var models: [String] = []
-    
+
     var searchText: String = ""
     var shouldFocusPrompt: Bool = false
-    
+
     var isRenameChatPresented: Bool = false
     var chatNameTemp: String = ""
     var isDeleteConfirmationPresented: Bool = false
@@ -26,108 +26,152 @@ final class ChatViewModel {
     var folderNameBeingRenamed: String?
     var folderNamePendingDeletion: String?
     var isDeleteFolderConfirmationPresented: Bool = false
-    
+
     var loading: ChatViewModelLoading? = nil
     var error: ChatViewModelError? = nil
     var isSummarizing: Bool = false
-    
-    // ✅ Liste des modèles de diffusion (Images)
+
+    // Modèles de diffusion (images)
     var diffusionModels: [String] = []
-    
-    // Mots-clés des modèles d'images d'Ollama, à exclure de la liste des modèles texte
+
     private static let imageModelKeywords = ["z-image"]
-    
-    // Modèles d'Ollama écartés du chat texte, proposés comme assistants de prompt d'image
+
     var imagePromptModels: [String] = []
-    
+
     init(modelContext: ModelContext) {
         self.modelContext = modelContext
     }
-    
+
     var folders: [String] {
         let allFolders = chats.compactMap { $0.folderName }
         return Array(Set(allFolders)).sorted()
     }
-    
+
     func load() {
         do {
-            let descriptor = FetchDescriptor<Chat>(sortBy: [SortDescriptor(\.modifiedAt, order: .reverse)])
+            let descriptor = FetchDescriptor<Chat>(
+                sortBy: [SortDescriptor(\.modifiedAt, order: .reverse)]
+            )
             self.chats = try modelContext.fetch(descriptor)
         } catch {
             self.error = .load(error.localizedDescription)
         }
     }
 
-    // ✅ NOUVEAU : Nettoie les chats vides au démarrage
     func cleanupEmptyChats() {
-        // On cherche les chats qui n'ont aucun message et qui s'appellent "New Chat"
         let emptyChats = chats.filter { $0.messages.isEmpty }
-        
+
         for chat in emptyChats {
             modelContext.delete(chat)
             self.chats.removeAll { $0.id == chat.id }
         }
-        
+
         if !emptyChats.isEmpty {
             try? modelContext.save()
         }
     }
-    
+
     func fetchModels(_ ollamaKit: OllamaKit) {
         self.loading = .fetchModels
+
         Task {
             do {
                 let models = try await ollamaKit.models()
-                // Modèles texte d'un côté, modèles d'images (assistants de prompt) de l'autre
                 let allNames = models.models.map { $0.name }
+
                 let modelNames = allNames.filter { name in
-                    !ChatViewModel.imageModelKeywords.contains { name.lowercased().contains($0) }
+                    !ChatViewModel.imageModelKeywords.contains {
+                        name.lowercased().contains($0)
+                    }
                 }
+
                 let promptModelNames = allNames.filter { name in
-                    ChatViewModel.imageModelKeywords.contains { name.lowercased().contains($0) }
+                    ChatViewModel.imageModelKeywords.contains {
+                        name.lowercased().contains($0)
+                    }
                 }
+
                 await MainActor.run {
                     self.models = modelNames
                     self.imagePromptModels = promptModelNames
-                    // Requête réussie : on efface l'ancienne erreur de connexion
-                    if case .fetchModels = self.error { self.error = nil }
+
+                    if case .fetchModels = self.error {
+                        self.error = nil
+                    }
+
                     self.loading = nil
                 }
             } catch {
                 await MainActor.run {
-                    // Message clair en français (Ollama arrêté, hôte invalide, etc.)
-                    self.error = .fetchModels(NetworkErrorMessage.describe(error, service: "Ollama"))
+                    self.error = .fetchModels(
+                        NetworkErrorMessage.describe(error, service: "Ollama")
+                    )
                     self.loading = nil
                 }
             }
         }
     }
-    
-    // ✅ MODIFIÉ : Force l'affichage du modèle d'image même si le dossier n'est pas lu
+
+    // MARK: - Modèles de diffusion
+
     func fetchDiffusionModels() {
         let modelDir = DiffusionModelsLocation.directoryPath
         let hidden = Defaults[.hiddenDiffusionModels]
-        if let files = try? FileManager.default.contentsOfDirectory(atPath: modelDir) {
-            let found = files.filter {
-                $0.hasSuffix(".gguf")
-                && !$0.lowercased().contains("qwen3-4b-instruct")
-                && !hidden.contains($0)
-            }.sorted()
-            self.diffusionModels = found.isEmpty ? ["z-image-turbo-Q3_K_M.gguf"] : found
-        } else {
-            self.diffusionModels = ["z-image-turbo-Q3_K_M.gguf"]
+
+        guard !modelDir.isEmpty else {
+            diffusionModels = []
+            return
         }
+
+        let files = (try? FileManager.default.contentsOfDirectory(
+            atPath: modelDir
+        )) ?? []
+
+        let found = files.filter { name in
+            let lower = name.lowercased()
+
+            let isGGUF = lower.hasSuffix(".gguf")
+                && !lower.contains("qwen3-4b-instruct")
+
+            let isZImageSafetensors =
+                lower == "z_image_turbo_bf16.safetensors"
+
+            return (isGGUF || isZImageSafetensors)
+                && !hidden.contains(name)
+        }
+
+        diffusionModels = found.sorted()
     }
 
     var allDiffusionModels: [String] {
         let modelDir = DiffusionModelsLocation.directoryPath
-        guard let files = try? FileManager.default.contentsOfDirectory(atPath: modelDir) else { return [] }
-        return files.filter { $0.hasSuffix(".gguf") && !$0.lowercased().contains("qwen3-4b-instruct") }.sorted()
+
+        guard !modelDir.isEmpty,
+              let files = try? FileManager.default.contentsOfDirectory(
+                atPath: modelDir
+              ) else {
+            return []
+        }
+
+        return files.filter { name in
+            let lower = name.lowercased()
+
+            return (
+                lower.hasSuffix(".gguf")
+                && !lower.contains("qwen3-4b-instruct")
+            ) || lower == "z_image_turbo_bf16.safetensors"
+        }.sorted()
     }
 
     func toggleDiffusionModel(_ name: String) {
         var hidden = Defaults[.hiddenDiffusionModels]
-        if hidden.contains(name) { hidden.removeAll { $0 == name } } else { hidden.append(name) }
+
+        if hidden.contains(name) {
+            hidden.removeAll { $0 == name }
+        } else {
+            hidden.append(name)
+        }
+
         Defaults[.hiddenDiffusionModels] = hidden
         fetchDiffusionModels()
     }
@@ -135,7 +179,7 @@ final class ChatViewModel {
     func isDiffusionModelHidden(_ name: String) -> Bool {
         Defaults[.hiddenDiffusionModels].contains(name)
     }
-    
+
     func create(model: String) {
         let newChat = Chat(model: model)
         modelContext.insert(newChat)
@@ -144,19 +188,21 @@ final class ChatViewModel {
         self.selectedChats = [newChat]
         self.shouldFocusPrompt = true
     }
-    
+
     func remove() {
         for chat in selectedChats {
             modelContext.delete(chat)
+
             if let index = chats.firstIndex(of: chat) {
                 chats.remove(at: index)
             }
         }
+
         selectedChats.removeAll()
         activeChat = nil
         try? modelContext.save()
     }
-    
+
     func rename() {
         if let activeChat = activeChat {
             activeChat.name = chatNameTemp
@@ -164,29 +210,38 @@ final class ChatViewModel {
             try? modelContext.save()
         }
     }
-    
+
     func moveChat(chat: Chat, to folder: String?) {
         chat.folderName = folder
         try? modelContext.save()
     }
-    
+
     func addFolder() {
         folderNameTemp = ""
         folderNameBeingRenamed = nil
         isFolderNamePresented = true
     }
-    
+
     func editFolder(_ name: String) {
         folderNameTemp = name
         folderNameBeingRenamed = name
         isFolderNamePresented = true
     }
-    
+
     func saveFolder() {
-        let trimmedName = folderNameTemp.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else { isFolderNamePresented = false; return }
+        let trimmedName = folderNameTemp.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        guard !trimmedName.isEmpty else {
+            isFolderNamePresented = false
+            return
+        }
+
         if let oldName = folderNameBeingRenamed {
-            for chat in chats where chat.folderName == oldName { chat.folderName = trimmedName }
+            for chat in chats where chat.folderName == oldName {
+                chat.folderName = trimmedName
+            }
         } else {
             if let activeChat = activeChat {
                 activeChat.folderName = trimmedName
@@ -199,49 +254,80 @@ final class ChatViewModel {
                 self.selectedChats = [newChat]
             }
         }
+
         isFolderNamePresented = false
         folderNameTemp = ""
         try? modelContext.save()
     }
-    
+
     func deletePendingFolder() {
         if let folder = folderNamePendingDeletion {
-            for chat in chats where chat.folderName == folder { chat.folderName = nil }
+            for chat in chats where chat.folderName == folder {
+                chat.folderName = nil
+            }
         }
+
         folderNamePendingDeletion = nil
         try? modelContext.save()
     }
-    
-    // Construit les messages du résumé : historique visible + consigne de résumé
+
     func summaryMessages(for chat: Chat) -> [OKChatRequestData.Message] {
         var requestMessages = [OKChatRequestData.Message]()
-        for msg in chat.messages.filter({ !$0.isHidden }).sorted(by: { $0.createdAt < $1.createdAt }) {
+
+        for msg in chat.messages
+            .filter({ !$0.isHidden })
+            .sorted(by: { $0.createdAt < $1.createdAt }) {
+
             let contentToSend = msg.fullPrompt ?? msg.prompt
-            requestMessages.append(OKChatRequestData.Message(role: .user, content: contentToSend))
-            if let response = msg.response { requestMessages.append(OKChatRequestData.Message(role: .assistant, content: response)) }
+
+            requestMessages.append(
+                OKChatRequestData.Message(role: .user, content: contentToSend)
+            )
+
+            if let response = msg.response {
+                requestMessages.append(
+                    OKChatRequestData.Message(role: .assistant, content: response)
+                )
+            }
         }
-        let promptResume = "Resume cette conversation en 5 lignes maximum.\nInclus : decisions prises, code final, derniere etape faite, prochaine etape."
-        requestMessages.append(OKChatRequestData.Message(role: .user, content: promptResume))
+
+        let promptResume = """
+        Resume cette conversation en 5 lignes maximum.
+        Inclus : decisions prises, code final, derniere etape faite, prochaine etape.
+        """
+
+        requestMessages.append(
+            OKChatRequestData.Message(role: .user, content: promptResume)
+        )
+
         return requestMessages
     }
-    
+
     func continueWithSummary(chat: Chat, ollamaKit: OllamaKit) async {
         self.isSummarizing = true
         defer { self.isSummarizing = false }
-        
-        // Messages du résumé (historique caché exclu)
+
         let requestMessages = summaryMessages(for: chat)
-        
-        let request = OKChatRequestData(model: chat.model, messages: requestMessages)
+        let request = OKChatRequestData(
+            model: chat.model,
+            messages: requestMessages
+        )
+
         var summary = ""
+
         do {
             for try await chunk in ollamaKit.chat(data: request) {
-                if let content = chunk.message?.content { summary += content }
+                if let content = chunk.message?.content {
+                    summary += content
+                }
             }
         } catch {
-            self.error = .load("Impossible de générer le résumé : \(error.localizedDescription)")
+            self.error = .load(
+                "Impossible de générer le résumé : \(error.localizedDescription)"
+            )
             return
         }
+
         let newChat = Chat(model: chat.model)
         newChat.name = "\(chat.name) (Suite Résumé)"
         newChat.host = chat.host
@@ -254,19 +340,31 @@ final class ChatViewModel {
         newChat.repeatPenalty = chat.repeatPenalty
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
-        let contextMsg = Message(prompt: "Resume de notre travail precedent :\n\n\(summary)\n\nNous reprenons a partir de la. Dis-moi 'Suivant' pour que je te donne la prochaine instruction.")
+
+        let contextMsg = Message(
+            prompt: """
+            Resume de notre travail precedent :
+
+            \(summary)
+
+            Nous reprenons a partir de la. Dis-moi 'Suivant' pour que je te donne la prochaine instruction.
+            """
+        )
+
         contextMsg.response = "Pret. J'ai bien pris connaissance du resume et je suis pret pour la suite du plan."
         contextMsg.isHidden = true
+
         newChat.messages.append(contextMsg)
         modelContext.insert(newChat)
-        // Place le chat "Suite Résumé" en tête de liste (comme create)
         self.chats.insert(newChat, at: 0)
+
         try? modelContext.save()
+
         self.activeChat = newChat
         self.selectedChats = [newChat]
         self.shouldFocusPrompt = true
     }
-    
+
     func duplicateChat(chat: Chat) {
         let newChat = Chat(model: chat.model)
         newChat.name = "\(chat.name) (Avec historique)"
@@ -280,6 +378,7 @@ final class ChatViewModel {
         newChat.repeatPenalty = chat.repeatPenalty
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
+
         for msg in chat.messages.sorted(by: { $0.createdAt < $1.createdAt }) {
             let newMsg = Message(prompt: msg.prompt)
             newMsg.response = msg.response
@@ -288,14 +387,15 @@ final class ChatViewModel {
             newMsg.isHidden = true
             newChat.messages.append(newMsg)
         }
+
         modelContext.insert(newChat)
-        // Place le chat dupliqué en tête de liste (comme create)
         self.chats.insert(newChat, at: 0)
         try? modelContext.save()
+
         self.activeChat = newChat
         self.selectedChats = [newChat]
     }
-    
+
     func startFreshChat(chat: Chat) {
         let newChat = Chat(model: chat.model)
         newChat.name = "\(chat.name) (Sans historique)"
@@ -309,95 +409,126 @@ final class ChatViewModel {
         newChat.repeatPenalty = chat.repeatPenalty
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
+
         modelContext.insert(newChat)
-        // Place le nouveau chat en tête de liste (comme create)
         self.chats.insert(newChat, at: 0)
         try? modelContext.save()
+
         self.activeChat = newChat
         self.selectedChats = [newChat]
     }
-    
+
     func removeTemporaryChat(chatToRemove: Chat) {
         if chatToRemove.messages.isEmpty {
             modelContext.delete(chatToRemove)
-            if let index = chats.firstIndex(of: chatToRemove) { chats.remove(at: index) }
+
+            if let index = chats.firstIndex(of: chatToRemove) {
+                chats.remove(at: index)
+            }
         }
     }
-    
+
     func description(for modelName: String) -> String {
         let key = "modelDescription." + modelName
-        if let custom = UserDefaults.standard.string(forKey: key), !custom.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+
+        if let custom = UserDefaults.standard.string(forKey: key),
+           !custom.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return custom
         }
+
         let lower = modelName.lowercased()
-        let visionPatterns = ["llava", "vision", "vl", "qwen3.5", "mimo", "minicpm-v", "pixtral", "gemma3", "moondream"]
+
+        let visionPatterns = [
+            "llava", "vision", "vl", "qwen3.5",
+            "mimo", "minicpm-v", "pixtral", "gemma3", "moondream"
+        ]
+
         if visionPatterns.contains(where: { lower.contains($0) }) {
             return "Modèle capable d'analyser des images et du texte."
         }
+
         return "Modèle généraliste optimisé pour les conversations textuelles."
     }
 
     func setDescription(_ description: String, for modelName: String) {
         let key = "modelDescription." + modelName
-        let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = description.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
         if trimmed.isEmpty {
             UserDefaults.standard.removeObject(forKey: key)
         } else {
             UserDefaults.standard.set(trimmed, forKey: key)
         }
     }
-    
+
     // MARK: - Gestion des Tags
 
-    // ✅ NOUVEAU : Filtre de tag actif dans la sidebar (nil = aucun filtre)
     var activeTagFilter: String? = nil
 
-    // ✅ NOUVEAU : Liste des définitions de tags (depuis Defaults)
     var tagDefinitions: [TagDefinition] {
         get { Defaults[.tagDefinitions] }
         set { Defaults[.tagDefinitions] = newValue }
     }
 
-    // ✅ NOUVEAU : Créer un nouveau tag
     func createTag(name: String, colorHex: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = name.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
         guard !trimmed.isEmpty else { return }
-        guard !tagDefinitions.contains(where: { $0.name.lowercased() == trimmed.lowercased() }) else { return }
+
+        guard !tagDefinitions.contains(
+            where: { $0.name.lowercased() == trimmed.lowercased() }
+        ) else {
+            return
+        }
+
         var defs = tagDefinitions
         defs.append(TagDefinition(name: trimmed, colorHex: colorHex))
         tagDefinitions = defs
     }
 
-    // ✅ NOUVEAU : Supprimer un tag (et le retirer de tous les chats)
     func deleteTag(name: String) {
         tagDefinitions.removeAll { $0.name == name }
+
         for chat in chats where chat.tags.contains(name) {
             chat.tags.removeAll { $0 == name }
         }
-        if activeTagFilter == name { activeTagFilter = nil }
+
+        if activeTagFilter == name {
+            activeTagFilter = nil
+        }
+
         try? modelContext.save()
     }
 
-    // ✅ NOUVEAU : Assigner un tag à un chat
     func addTag(name: String, to chat: Chat) {
         guard !chat.tags.contains(name) else { return }
+
         chat.tags.append(name)
         chat.modifiedAt = .now
         try? modelContext.save()
     }
 
-    // ✅ NOUVEAU : Retirer un tag d'un chat
     func removeTag(name: String, from chat: Chat) {
         chat.tags.removeAll { $0 == name }
         chat.modifiedAt = .now
         try? modelContext.save()
     }
 
-    // ✅ NOUVEAU : Récupérer la définition (couleur) d'un tag
     func tagDefinition(for name: String) -> TagDefinition? {
         tagDefinitions.first { $0.name == name }
     }
 }
 
-enum ChatViewModelLoading { case load, fetchModels }
-enum ChatViewModelError: Error { case load(String), fetchModels(String) }
+enum ChatViewModelLoading {
+    case load
+    case fetchModels
+}
+
+enum ChatViewModelError: Error {
+    case load(String)
+    case fetchModels(String)
+}
