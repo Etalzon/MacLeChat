@@ -239,32 +239,43 @@ struct ChatView: View {
         .if(isLast) { view in view.padding(.bottom) }
     }
     
+    // MARK: - Bibliothèque de prompts
     @ViewBuilder
     private var promptChipsRow: some View {
         if !promptDefinitions.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(promptDefinitions) { prompt in
-                        Button(action: { applyPrompt(prompt) }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: prompt.icon)
-                                    .font(.system(size: 11))
-                                Text(prompt.name)
-                                    .font(.system(size: 12, weight: .medium))
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Color.accentColor.opacity(0.18))
-                            .foregroundStyle(Color.accentColor)
-                            .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .help("Insérer le prompt « \(prompt.name) »")
-                    }
+            // Centrés s'ils tiennent, sinon défilement horizontal
+            ViewThatFits(in: .horizontal) {
+                promptChips
+                ScrollView(.horizontal, showsIndicators: false) {
+                    promptChips
                 }
-                .padding(.horizontal, 5)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    // MARK: - Boutons des prompts
+    private var promptChips: some View {
+        HStack(spacing: 6) {
+            ForEach(promptDefinitions) { prompt in
+                Button(action: { applyPrompt(prompt) }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: prompt.icon)
+                            .font(.system(size: 11))
+                        Text(prompt.name)
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.accentColor.opacity(0.18))
+                    .foregroundStyle(Color.accentColor)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Insérer le prompt « \(prompt.name) »")
             }
         }
+        .padding(.horizontal, 5)
     }
     
     @ViewBuilder
