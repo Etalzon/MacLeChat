@@ -41,7 +41,14 @@ struct AssistantMessageView: View {
                         }
                     }
             } else if isGenerating && content.isEmpty {
-                ProgressView().controlSize(.small)
+                // Indicateur d'attente, avec texte au démarrage de llama-server
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    if isLastMessage && LlamaServerManager.shared.isLoading {
+                        Text("Chargement du modèle…")
+                            .foregroundStyle(.secondary)
+                    }
+                }
             } else if content.isEmpty {
                 EmptyView()
             } else if !searchText.isEmpty,

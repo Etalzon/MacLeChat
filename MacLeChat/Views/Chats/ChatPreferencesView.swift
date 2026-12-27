@@ -267,6 +267,17 @@ struct ChatPreferencesView: View {
                         }
                         
                         refreshHostButton(for: chat)
+                        
+                        // Arrête llama-server pour libérer la RAM
+                        Button {
+                            LlamaServerManager.shared.stop()
+                        } label: {
+                            Label("Libérer la mémoire", systemImage: "memorychip")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(!LlamaServerManager.shared.isRunning)
+                        .help("Arrête llama-server (Qwen4)")
                     }
                     
                     Divider()
@@ -484,7 +495,6 @@ struct ChatPreferencesView: View {
     }
     
     // MARK: - Helpers
-    
     private func chooseDiffusionFolder() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -563,8 +573,8 @@ struct ChatPreferencesView: View {
     
     private func modelBadgeBackground(for modelName: String) -> Color {
         return isVisionModel(modelName)
-            ? Color.purple.opacity(0.15)
-            : Color.gray.opacity(0.15)
+        ? Color.purple.opacity(0.15)
+        : Color.gray.opacity(0.15)
     }
     
     @ViewBuilder

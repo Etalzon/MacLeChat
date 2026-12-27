@@ -392,7 +392,15 @@ struct ChatView: View {
             }
             
             VStack(spacing: 4) {
-                if chatViewModel.loading != nil {
+                // Démarrage de llama-server, au-dessus de la saisie
+                if LlamaServerManager.shared.isLoading {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Chargement du modèle…")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                } else if chatViewModel.loading != nil {
                     ProgressView().controlSize(.small)
                 } else if case .fetchModels(let message) = chatViewModel.error {
                     HStack {

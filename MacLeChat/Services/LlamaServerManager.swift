@@ -2,9 +2,12 @@
 
 import AppKit
 import Foundation
+import Observation
 
 // MARK: - Lancement et arrêt de llama-server
 @MainActor
+// Permet à la vue de se mettre à jour
+@Observable
 final class LlamaServerManager {
     static let shared = LlamaServerManager()
 
@@ -13,6 +16,10 @@ final class LlamaServerManager {
     private var model: String { folder + "/Synchopate-Qwen4-35B-A3B-Abliterated-MaxQ-16GB-NoEngram.gguf" }
     private var engram: String { folder + "/Qwen4-35B-A3B-engram-SignedQ2_0.gguf" }
     private var process: Process?
+    // Serveur lancé par MacLeChat
+    var isRunning: Bool { process != nil }
+    // Vrai pendant le démarrage du serveur
+    private(set) var isLoading = false
 
     // MARK: - Arrêt à la fermeture de l'app
     private init() {
@@ -30,6 +37,9 @@ final class LlamaServerManager {
     func ensureRunning() async throws {
         let service = LlamaServerService()
         if await service.isAvailable() { return }
+        // Actif jusqu'à la fin du chargement, même en cas d'erreur
+        isLoading = true
+        defer { isLoading = false }
         if process?.isRunning != true { try start() }
         // Attente du chargement du modèle (10 minutes maximum)
         for _ in 0..<600 {
@@ -53,14 +63,31 @@ final class LlamaServerManager {
                             "-c", "4096", "-fa", "on", "--jinja", "--port", "8080"]
         server.standardOutput = log
         server.standardError = log
+        // Signale l'arrêt du serveur, même après un plantage
+        server.terminationHandler = { @Sendable finished in
+            let pid = finished.processIdentifier
+            Task { @MainActor in LlamaServerManager.shared.didTerminate(pid) }
+        }
         try server.run()
         process = server
     }
-
+    
+    // MARK: - Fin du processus
+    private func didTerminate(_ pid: Int32) {
+        if process?.processIdentifier == pid { process = nil }
+    }
+    
     // MARK: - Arrêt
     func stop() {
         process?.terminate()
         process = nil
+
+        // Arrête aussi un serveur Qwen4 resté d'une session précédente
+        let cleanup = Process()
+        cleanup.executableURL = URL(filePath: "/usr/bin/pkill")
+        cleanup.arguments = ["-f", "Synchopate-Qwen4-35B-A3B"]
+        try? cleanup.run()
+        cleanup.waitUntilExit()
     }
 }
 

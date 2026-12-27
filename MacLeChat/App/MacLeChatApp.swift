@@ -5,8 +5,17 @@ import SwiftUI
 import SwiftData
 import AppKit
 
+// MARK: - Fermeture de l'app
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillTerminate(_ notification: Notification) {
+        LlamaServerManager.shared.stop()
+    }
+}
+
 @main
 struct MacLeChatApp: App {
+    // Arrête llama-server avec ⌘Q
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var chatViewModel: ChatViewModel
     @State private var messageViewModel: MessageViewModel
     @State private var codeHighlighter: CodeHighlighter
