@@ -196,6 +196,10 @@ final class ChatViewModel {
 
     func create(model: String) {
         let newChat = Chat(model: model)
+
+        // ✅ Désactivé par défaut pour une nouvelle conversation (même réglage que Réglages → Général)
+        newChat.isWebSearchEnabled = UserDefaults.standard.object(forKey: "defaultWebSearchEnabled") as? Bool ?? false
+
         modelContext.insert(newChat)
         self.chats.insert(newChat, at: 0)
         self.activeChat = newChat
@@ -262,6 +266,7 @@ final class ChatViewModel {
             } else {
                 let newChat = Chat(model: Defaults[.defaultModel])
                 newChat.folderName = trimmedName
+                newChat.isWebSearchEnabled = UserDefaults.standard.object(forKey: "defaultWebSearchEnabled") as? Bool ?? false
                 modelContext.insert(newChat)
                 self.chats.insert(newChat, at: 0)
                 self.activeChat = newChat

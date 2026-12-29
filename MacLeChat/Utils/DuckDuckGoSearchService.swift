@@ -1,4 +1,4 @@
-// Utils/DuckDuckGoSearchService.swift
+/// Utils/DuckDuckGoSearchService.swift
 
 import Foundation
 

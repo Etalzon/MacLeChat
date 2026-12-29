@@ -4,26 +4,30 @@ import SwiftUI
 
 struct SettingsView: View {
     var body: some View {
-        VStack {
-            TabView {
-                GeneralView()
-                    .tabItem {
-                        Label("Général", systemImage: "gearshape")
-                    }
-                
-                ExperimentalView()
-                    .tabItem {
-                        Label("Apparence", systemImage: "paintpalette")
-                    }
-                
-                // ✅ NOUVEAU : Onglet Prompts
-                PromptsSettingsView()
-                    .tabItem {
-                        Label("Prompts", systemImage: "text.bubble")
-                    }
-            }
+        TabView {
+            GeneralView()
+                .tabItem {
+                    Label("Général", systemImage: "gearshape")
+                }
+            
+            ExperimentalView()
+                .tabItem {
+                    Label("Apparence", systemImage: "paintpalette")
+                }
+            
+            PromptsSettingsView()
+                .tabItem {
+                    Label("Prompts", systemImage: "text.bubble")
+                }
         }
         .padding()
-        .frame(width: 512)
+        .frame(
+            minWidth: 512,
+            idealWidth: 600,
+            maxWidth: .infinity,
+            minHeight: 480,
+            idealHeight: 600,
+            maxHeight: .infinity
+        )
     }
 }

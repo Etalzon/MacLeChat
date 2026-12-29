@@ -16,7 +16,7 @@ struct ChatPreferencesView: View {
     @State private var descriptionDraft: String = ""
     
     @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
-    @AppStorage("diffusionModelsPath") private var diffusionModelDirectory = "/Volumes/Samsung 1T/OllaModel/Model_Generation_image_Mirage"
+    @AppStorage("diffusionModelDirectory") private var diffusionModelDirectory = "/Volumes/Samsung 1T/OllaModel"
     @AppStorage("imagePromptAssistantModel") private var imagePromptAssistantModel = ""
     @AppStorage("textPromptAssistantModel") private var textPromptAssistantModel = ""
     
@@ -27,15 +27,16 @@ struct ChatPreferencesView: View {
     @AppStorage("isMirageExpanded") private var isMirageExpanded: Bool = true
     @AppStorage("isTextParamsExpanded") private var isTextParamsExpanded: Bool = true
     
+    @AppStorage("hiddenTextModelsJSON") private var hiddenTextModelsJSON: String = "[\"mimo-v2.6:latest\",\"deepseek-r1:14b\"]"
+    
     @State private var imageGenerator = ImageGenerator.shared
     
-    private let excludedModels: Set<String> = [
-        "mimo-v2.6:latest",
-        "deepseek-r1:14b"
-    ]
+    private var hiddenTextModels: Set<String> {
+        TextModelVisibilityStore.decode(hiddenTextModelsJSON)
+    }
     
     private var selectableModels: [String] {
-        chatViewModel.models.filter { !excludedModels.contains($0) }
+        chatViewModel.models.filter { !hiddenTextModels.contains($0) }
     }
     
     var body: some View {
@@ -74,7 +75,7 @@ struct ChatPreferencesView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Picker("Modèle de diffusion", selection: $selectedDiffusionModel) {
                                         if chatViewModel.diffusionModels.isEmpty {
-                                            Text("Aucun modèle trouvé").tag("")
+                                            Text("Aucun fichier .gguf trouvé").tag("")
                                         } else {
                                             ForEach(chatViewModel.diffusionModels, id: \.self) { model in
                                                 Text("🎨 \(model)").tag(model)
@@ -267,17 +268,6 @@ struct ChatPreferencesView: View {
                         }
                         
                         refreshHostButton(for: chat)
-                        
-                        // Arrête llama-server pour libérer la RAM
-                        Button {
-                            LlamaServerManager.shared.stop()
-                        } label: {
-                            Label("Libérer la mémoire", systemImage: "memorychip")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(!LlamaServerManager.shared.isRunning)
-                        .help("Arrête llama-server (Qwen4)")
                     }
                     
                     Divider()
@@ -495,6 +485,7 @@ struct ChatPreferencesView: View {
     }
     
     // MARK: - Helpers
+    
     private func chooseDiffusionFolder() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -573,8 +564,8 @@ struct ChatPreferencesView: View {
     
     private func modelBadgeBackground(for modelName: String) -> Color {
         return isVisionModel(modelName)
-        ? Color.purple.opacity(0.15)
-        : Color.gray.opacity(0.15)
+            ? Color.purple.opacity(0.15)
+            : Color.gray.opacity(0.15)
     }
     
     @ViewBuilder
@@ -641,13 +632,14 @@ struct ModelPickerView: View {
     @Binding var selection: String
     var currentModel: String
     
-    private let excludedModels: Set<String> = [
-        "mimo-v2.6:latest",
-        "deepseek-r1:14b"
-    ]
+    @AppStorage("hiddenTextModelsJSON") private var hiddenTextModelsJSON: String = "[\"mimo-v2.6:latest\",\"deepseek-r1:14b\"]"
+    
+    private var hiddenModels: Set<String> {
+        TextModelVisibilityStore.decode(hiddenTextModelsJSON)
+    }
     
     private var availableModels: [String] {
-        chatViewModel.models.filter { !excludedModels.contains($0) }
+        chatViewModel.models.filter { !hiddenModels.contains($0) }
     }
     
     var body: some View {
@@ -656,7 +648,7 @@ struct ModelPickerView: View {
                 let fallbackLabel = capabilityIcon(for: currentModel) + " " + currentModel
                 Text(fallbackLabel).tag(currentModel)
             } else {
-                if excludedModels.contains(selection) && !selection.isEmpty {
+                if hiddenModels.contains(selection) && !selection.isEmpty {
                     let currentLabel = capabilityIcon(for: selection) + " " + selection + " (actuel)"
                     Text(currentLabel).tag(selection)
                 }
