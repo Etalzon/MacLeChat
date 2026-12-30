@@ -14,9 +14,11 @@ Par défaut, tout fonctionne sur votre Mac. La recherche Web, si elle est activ�
 
 ### 🧠 Intelligence Artificielle
 - **Chat avec Ollama** : Dialoguez avec vos modèles locaux (`llama3`, `qwen`, `gemma`, etc.) sans aucune connexion internet.
-- **Réglages du modèle** : température, Top P, Top K, contexte et pénalité de répétition sont transmis à Ollama (pas à `llama-server`).
+- **Réglages du modèle** : température, Top P, Top K, contexte et pénalité de répétition sont transmis à Ollama. La température et le Top P sont aussi transmis à `llama-server`.
 - **Qwen4 via llama.cpp** : MacLeChat lance `llama-server` à la demande pour les modèles en deux fichiers (GGUF + engram).
-- **Libérer la mémoire** : un bouton arrête `llama-server` (arrêt automatique avec ⌘Q) et « Chargement du modèle… » s’affiche au démarrage.
+- **Libérer la mémoire** : le bouton « Arrêter le serveur » arrête `llama-server` (arrêt automatique avec ⌘Q) et « Chargement du modèle… » s’affiche au démarrage.
+- **Modèles d’aide au prompt** : ceux de l’assistant texte se choisissent dans les réglages (⌘,).
+- **Base de données** : rangée dans `~/Library/Application Support/MacLeChat/Database`.
 - **Génération d'images (Mirage)** : Générez des images en local via des modèles de diffusion au format `.gguf` (Z-Image-Turbo, Flux, SDXL, etc.).
 - **Personas (Rôles)** : Utilisez des rôles pré-définis (Développeur, Écrivain, Plan de développement) avec leurs propres prompts système.
 - **Assistants de prompt (Optionnel)** : Un petit modèle Ollama peut réécrire vos demandes pour les images, et le bouton ✨ améliore votre message avant envoi.
@@ -102,7 +104,7 @@ Les fichiers attendus sont :
 
 Deux assistants optionnels utilisent un petit modèle Ollama sans phase de réflexion (par exemple `gemma3:4b`). Ils se choisissent dans le panneau de droite, et le réglage vaut « Aucun » par défaut :
 
-- **Images** : dans le panneau Mirage, le modèle réécrit votre demande en prompt visuel détaillé avant la génération. Le prompt utilisé est affiché sous chaque image générée.
+- **Images** : dans le panneau Mirage, le modèle `z-image` d’Ollama choisi réécrit votre demande en prompt visuel détaillé avant la génération. Le prompt utilisé est affiché sous chaque image générée.
 - **Texte** : dans « Gestion du modèle texte », un bouton ✨ apparaît dans la zone de saisie. Il réécrit votre message, que vous pouvez relire et modifier avant envoi.
 
 Le modèle assistant est déchargé de la mémoire dès sa réponse. Si le modèle assistant est indisponible, votre texte est utilisé tel quel.
@@ -125,7 +127,7 @@ Par défaut, MacLeChat se connecte à `http://localhost:11434`. Si vous souhaite
 
 ```text
 MacLeChat/
-├── App/                # Point d'entrée de l'application
+├── App/                # Point d’entrée et emplacement de la base
 ├── Extensions/         # Extensions (Color, Defaults, etc.)
 ├── Models/             # Modèles de données (Chat, Message, Persona)
 ├── Services/           # Services (Mirage, DuckDuckGo, llama-server, préparation des messages)
