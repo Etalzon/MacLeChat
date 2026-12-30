@@ -55,6 +55,18 @@ final class MessageViewModel {
             : cleaned
     }
     
+    // MARK: - Réglages du modèle
+    // Convertit les réglages de la conversation au format Ollama
+    private func completionOptions(for chat: Chat) -> OKCompletionOptions {
+        OKCompletionOptions(
+            numCtx: chat.numCtx,
+            repeatPenalty: chat.repeatPenalty,
+            temperature: chat.temperature,
+            topK: chat.topK,
+            topP: chat.topP
+        )
+    }
+    
     // MARK: - Choix du serveur (Ollama ou llama-server)
     nonisolated private func responseStream(_ ollamaKit: OllamaKit, request: OKChatRequestData) -> AsyncThrowingStream<(content: String, done: Bool), Error> {
         AsyncThrowingStream { continuation in
@@ -144,7 +156,9 @@ final class MessageViewModel {
                     }
                 }
                 
-                let request = OKChatRequestData(model: activeChat.model, messages: requestMessages)
+                // Requête avec les réglages de la conversation
+                var request = OKChatRequestData(model: activeChat.model, messages: requestMessages)
+                request.options = completionOptions(for: activeChat)
                 
                 // Flux Ollama ou llama-server selon le modèle
                 for try await chunk in responseStream(ollamaKit, request: request) {
@@ -284,7 +298,10 @@ final class MessageViewModel {
             var title: String = ""
             do {
                 var isReasoningContent = false
-                for try await chunk in ollamaKit.chat(data: OKChatRequestData(model: activeChat.model, messages: requestMessages)) {
+                // Mêmes réglages pour éviter un rechargement du modèle
+                var titleRequest = OKChatRequestData(model: activeChat.model, messages: requestMessages)
+                titleRequest.options = completionOptions(for: activeChat)
+                for try await chunk in ollamaKit.chat(data: titleRequest) {
                     if Task.isCancelled { break }
                     guard let content = chunk.message?.content else { continue }
                     if content.contains("<think>") { isReasoningContent = true; continue }

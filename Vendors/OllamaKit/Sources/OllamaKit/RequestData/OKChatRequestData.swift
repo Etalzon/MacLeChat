@@ -75,12 +75,12 @@ extension OKChatRequestData: Encodable {
         try container.encodeIfPresent(tools, forKey: .tools)
         try container.encodeIfPresent(format, forKey: .format)
 
-        if let options {
-            try options.encode(to: encoder)
-        }
+        // Ollama attend les réglages dans l'objet "options"
+        try container.encodeIfPresent(options, forKey: .options)
     }
     
     private enum CodingKeys: String, CodingKey {
-        case stream, model, messages, tools, format
+        // Ajout de la clé "options"
+        case stream, model, messages, tools, format, options
     }
 }
