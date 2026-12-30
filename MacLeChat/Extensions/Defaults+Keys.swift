@@ -14,11 +14,13 @@ extension Defaults.Keys {
     static let codeHighlightingEnabled = Key<Bool>("codeHighlightingEnabled", default: true)
     
     // ✅ NOUVEAU : Paramètres de génération par défaut
-    static let defaultTemperature = Key<Double>("defaultTemperature", default: 0.3)
+    // Assez basse pour le code, sans favoriser les boucles
+    static let defaultTemperature = Key<Double>("defaultTemperature", default: 0.6)
     static let defaultTopP = Key<Double>("defaultTopP", default: 0.9)
     static let defaultTopK = Key<Int>("defaultTopK", default: 40)
     static let defaultNumCtx = Key<Int>("defaultNumCtx", default: 16384)
-    static let defaultRepeatPenalty = Key<Double>("defaultRepeatPenalty", default: 1.5)
+    // Valeur modérée : une forte pénalité abîme le code
+    static let defaultRepeatPenalty = Key<Double>("defaultRepeatPenalty", default: 1.1)
     
     // ✅ NOUVEAU : Thème personnalisé
     static let accentColorHex = Key<String>("accentColorHex", default: "#8A2BE2") // Violet par défaut
