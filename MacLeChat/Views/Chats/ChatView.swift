@@ -426,59 +426,12 @@ struct ChatView: View {
             }
             .padding(.top, 4)
             
-            if !selectedFileURLs.isEmpty || !attachedTexts.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 15) {
-                        ForEach(attachedTexts.indices, id: \.self) { index in
-                            ZStack(alignment: .topTrailing) {
-                                VStack {
-                                    Image(systemName: "doc.plaintext").font(.title).foregroundColor(.blue).padding(.bottom, 2)
-                                    Text("Texte \(index + 1)").font(.caption).lineLimit(1).frame(width: 80)
-                                }
-                                .padding(8).background(Color.gray.opacity(0.1)).cornerRadius(8)
-                                
-                                Button(action: { self.attachedTexts.remove(at: index) }) {
-                                    Image(systemName: "xmark.circle.fill").foregroundColor(.red).background(Circle().fill(Color(NSColor.windowBackgroundColor)))
-                                }
-                                .buttonStyle(.plain)
-                                .help("Retirer ce texte")
-                                .offset(x: 5, y: -5)
-                            }
-                        }
-                        
-                        ForEach(selectedFileURLs, id: \.self) { url in
-                            ZStack(alignment: .topTrailing) {
-                                VStack {
-                                    Image(systemName: url.pathExtension.lowercased() == "png" || url.pathExtension.lowercased() == "jpg" || url.pathExtension.lowercased() == "jpeg" ? "photo" : "doc.text.fill")
-                                        .font(.title).foregroundColor(.blue).padding(.bottom, 2)
-                                    Text(url.lastPathComponent).font(.caption).lineLimit(1).frame(width: 80)
-                                }
-                                .padding(8).background(Color.gray.opacity(0.1)).cornerRadius(8)
-                                
-                                if let progress = fileProgress[url], progress < 1.0 {
-                                    VStack(spacing: 2) {
-                                        ProgressView(value: progress).progressViewStyle(.linear)
-                                        Text("\(Int(progress * 100)) %").font(.caption2).foregroundStyle(.secondary)
-                                    }
-                                    .frame(width: 80).padding(.horizontal, 8).padding(.bottom, 8)
-                                    .frame(maxHeight: .infinity, alignment: .bottom)
-                                }
-                                
-                                Button(action: {
-                                    if let index = selectedFileURLs.firstIndex(of: url) { selectedFileURLs.remove(at: index) }
-                                    fileProgress[url] = nil
-                                }) {
-                                    Image(systemName: "xmark.circle.fill").foregroundColor(.red).background(Circle().fill(Color(NSColor.windowBackgroundColor)))
-                                }
-                                .buttonStyle(.plain)
-                                .help("Retirer ce fichier")
-                                .offset(x: 5, y: -5)
-                            }
-                        }
-                    }
-                    .padding(.top, 10).padding(.horizontal, 5)
-                }
-            }
+            // Textes et fichiers joints
+            AttachmentsBarView(
+                attachedTexts: $attachedTexts,
+                selectedFileURLs: $selectedFileURLs,
+                fileProgress: $fileProgress
+            )
         }
         .padding(.top, 8).padding(.bottom, 12).padding(.horizontal)
         .visible(if: chatViewModel.activeChat.isNotNil, removeCompletely: true)
