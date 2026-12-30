@@ -28,15 +28,13 @@ struct ChatPreferencesView: View {
         chatViewModel.models.filter { !hiddenTextModels.contains($0) }
     }
     
-    // Petits modèles sans réflexion, adaptés à la réécriture de prompts
-    private static let promptHelperNames: Set<String> = [
-        "gemma3:4b",
-        "qwen2.5-7b-instruct:latest"
-    ]
+    // Choix fait dans les réglages de l'app
+    @AppStorage(PromptHelperStore.key) private var promptHelperJSON = PromptHelperStore.defaultJSON
     
     // Modèles proposés pour l'assistant de prompt (texte)
     private var promptHelperModels: [String] {
-        selectableModels.filter { Self.promptHelperNames.contains($0) }
+        let names = TextModelVisibilityStore.decode(promptHelperJSON)
+        return selectableModels.filter { names.contains($0) }
     }
     
     var body: some View {

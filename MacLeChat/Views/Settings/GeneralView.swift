@@ -225,6 +225,12 @@ struct GeneralView: View {
                     }
                 }
                 
+                // MARK: - Modèles d'aide au prompt
+                Box {
+                    PromptHelperModelsView(models: allModels)
+                        .frame(maxWidth: .infinity)
+                }
+                
                 // MARK: - Recherche Web (DuckDuckGo)
                 VStack(spacing: 8) {
                     Box {
