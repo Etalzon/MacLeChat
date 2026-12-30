@@ -109,17 +109,8 @@ final class MessageViewModel {
         }
     }
     
+    // MARK: - Envoi d'un message
     func generate(_ ollamaKit: OllamaKit, activeChat: Chat, prompt: String, aiPrompt: String? = nil, imagesBase64: [String]? = nil, attachmentNames: [String]? = nil, usedWebSearch: Bool = false) {
-        generationTask?.cancel()
-        generationTask = nil
-        
-        let myGenerationID = UUID()
-        currentGenerationID = myGenerationID
-        
-        self.loading = .generate
-        self.tempResponse = ""
-        self.error = nil
-        
         let newMessage = Message(prompt: prompt)
         newMessage.chat = activeChat
         newMessage.imagesBase64 = imagesBase64
@@ -130,6 +121,7 @@ final class MessageViewModel {
         modelContext.insert(newMessage)
         self.messages.append(newMessage)
         
+        // Titre court provisoire
         if activeChat.name == "New Chat" || activeChat.name.isEmpty || activeChat.name == "Nouvelle conversation" {
             let shortTitle = prompt.prefix(40).trimmingCharacters(in: .whitespacesAndNewlines)
             activeChat.name = String(shortTitle) + (prompt.count > 40 ? "…" : "")
@@ -137,76 +129,10 @@ final class MessageViewModel {
             try? modelContext.save()
         }
         
-        generationTask = Task {
-            defer { self.loading = nil }
-            
-            do {
-                var requestMessages = [OKChatRequestData.Message]()
-                
-                if let systemPrompt = activeChat.systemPrompt, !systemPrompt.isEmpty {
-                    requestMessages.append(OKChatRequestData.Message(role: .system, content: systemPrompt))
-                }
-                
-                for msg in self.messages {
-                    let contentToSend = msg.fullPrompt ?? msg.prompt
-                    requestMessages.append(OKChatRequestData.Message(role: .user, content: contentToSend, images: msg.imagesBase64))
-                    if let response = msg.response {
-                        let cleaned = cleanResponse(response)
-                        if !cleaned.isEmpty {
-                            requestMessages.append(OKChatRequestData.Message(role: .assistant, content: cleaned))
-                        }
-                    }
-                }
-                
-                // Requête avec les réglages de la conversation
-                var request = OKChatRequestData(model: activeChat.model, messages: requestMessages)
-                request.options = completionOptions(for: activeChat)
-                
-                // Flux Ollama ou llama-server selon le modèle
-                for try await chunk in responseStream(ollamaKit, request: request) {
-                    if Task.isCancelled || currentGenerationID != myGenerationID {
-                        if !tempResponse.isEmpty {
-                            newMessage.response = cleanResponse(tempResponse)
-                            activeChat.modifiedAt = .now
-                            try? modelContext.save()
-                        }
-                        return
-                    }
-                    
-                    // Texte reçu
-                    tempResponse = tempResponse + chunk.content
-                    
-                    if chunk.done {
-                        newMessage.response = cleanResponse(tempResponse)
-                        activeChat.modifiedAt = .now
-                        tempResponse = ""
-                        try? modelContext.save()
-                        if self.messages.count == 1 { generateTitle(ollamaKit, activeChat: activeChat) }
-                    }
-                }
-                
-                if currentGenerationID == myGenerationID && !tempResponse.isEmpty {
-                    if tempResponse.matches(of: /<\/?think>/).count == 1 { tempResponse += "\n</think>\n" }
-                    if tempResponse.matches(of: /```/).count % 2 == 1 { tempResponse += "\n```\n" }
-                    newMessage.response = cleanResponse(tempResponse)
-                    activeChat.modifiedAt = .now
-                    try? modelContext.save()
-                    tempResponse = ""
-                    // Titre pour llama-server, qui n'envoie pas de signal de fin
-                    if self.messages.count == 1 { generateTitle(ollamaKit, activeChat: activeChat) }
-                }
-            } catch {
-                if currentGenerationID == myGenerationID {
-                    self.error = .generate(error.localizedDescription)
-                    newMessage.response = "Erreur : \(error.localizedDescription)"
-                    activeChat.modifiedAt = .now
-                    try? modelContext.save()
-                }
-            }
-        }
+        startResponse(ollamaKit, activeChat: activeChat, message: newMessage, generatesTitle: true)
     }
     
-    // MARK: -
+    // MARK: - Régénération
     func regenerate(_ ollamaKit: OllamaKit, activeChat: Chat) {
         guard let lastMessage = messages.last else { return }
         // Sauvegarde de la réponse avant de l'effacer
@@ -215,6 +141,12 @@ final class MessageViewModel {
         }
         lastMessage.response = nil
         
+        startResponse(ollamaKit, activeChat: activeChat, message: lastMessage, generatesTitle: false)
+    }
+    
+    // MARK: - Génération commune
+    // Envoie l'historique au modèle et écrit la réponse dans le message
+    private func startResponse(_ ollamaKit: OllamaKit, activeChat: Chat, message: Message, generatesTitle: Bool) {
         generationTask?.cancel()
         generationTask = nil
         
@@ -247,13 +179,15 @@ final class MessageViewModel {
                     }
                 }
                 
-                let request = OKChatRequestData(model: activeChat.model, messages: requestMessages)
+                // Requête avec les réglages de la conversation
+                var request = OKChatRequestData(model: activeChat.model, messages: requestMessages)
+                request.options = completionOptions(for: activeChat)
                 
                 // Flux Ollama ou llama-server selon le modèle
                 for try await chunk in responseStream(ollamaKit, request: request) {
                     if Task.isCancelled || currentGenerationID != myGenerationID {
                         if !tempResponse.isEmpty {
-                            lastMessage.response = cleanResponse(tempResponse)
+                            message.response = cleanResponse(tempResponse)
                             activeChat.modifiedAt = .now
                             try? modelContext.save()
                         }
@@ -264,25 +198,28 @@ final class MessageViewModel {
                     tempResponse = tempResponse + chunk.content
                     
                     if chunk.done {
-                        lastMessage.response = cleanResponse(tempResponse)
+                        message.response = cleanResponse(tempResponse)
                         activeChat.modifiedAt = .now
                         tempResponse = ""
                         try? modelContext.save()
+                        if generatesTitle && self.messages.count == 1 { generateTitle(ollamaKit, activeChat: activeChat) }
                     }
                 }
                 
                 if currentGenerationID == myGenerationID && !tempResponse.isEmpty {
                     if tempResponse.matches(of: /<\/?think>/).count == 1 { tempResponse += "\n</think>\n" }
                     if tempResponse.matches(of: /```/).count % 2 == 1 { tempResponse += "\n```\n" }
-                    lastMessage.response = cleanResponse(tempResponse)
+                    message.response = cleanResponse(tempResponse)
                     activeChat.modifiedAt = .now
                     try? modelContext.save()
                     tempResponse = ""
+                    // Titre pour llama-server, qui n'envoie pas de signal de fin
+                    if generatesTitle && self.messages.count == 1 { generateTitle(ollamaKit, activeChat: activeChat) }
                 }
             } catch {
                 if currentGenerationID == myGenerationID {
                     self.error = .generate(error.localizedDescription)
-                    lastMessage.response = "Erreur : \(error.localizedDescription)"
+                    message.response = "Erreur : \(error.localizedDescription)"
                     activeChat.modifiedAt = .now
                     try? modelContext.save()
                 }
@@ -397,7 +334,8 @@ final class MessageViewModel {
         let host = activeChat.host ?? Defaults[.defaultHost]
         
         generationTask = Task {
-            defer { self.loading = nil }
+            // Seule la génération en cours peut retirer l'indicateur
+            defer { if currentGenerationID == myGenerationID { self.loading = nil } }
             
             do {
                 var promptForMirage = prompt
