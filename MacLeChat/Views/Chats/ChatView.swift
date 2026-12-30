@@ -389,42 +389,11 @@ struct ChatView: View {
                 .disabled(prompt.isEmpty && selectedFileURLs.isEmpty && attachedTexts.isEmpty && messageViewModel.loading != .generate)
             }
             
-            VStack(spacing: 4) {
-                // Démarrage de llama-server, au-dessus de la saisie
-                if LlamaServerManager.shared.isLoading {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("Chargement du modèle…")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                } else if chatViewModel.loading != nil {
-                    ProgressView().controlSize(.small)
-                } else if case .fetchModels(let message) = chatViewModel.error {
-                    HStack {
-                        Text(message).foregroundStyle(.red)
-                        Button("Réessayer", action: onActiveChatChanged)
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.blue)
-                            .help("Réessayer de charger les modèles")
-                    }.font(.callout)
-                } else if case .generate(let message) = messageViewModel.error {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(message).foregroundStyle(.red).font(.callout)
-                        Button("Réessayer", action: regenerateAction)
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.blue)
-                            .help("Relancer la génération")
-                    }
-                } else if case .generateTitle(let message) = messageViewModel.error {
-                    Text(message).foregroundStyle(.red).font(.callout)
-                } else if messageViewModel.messages.isEmpty == false {
-                    Text("\u{2318}+R pour régénérer la réponse").foregroundColor(.secondary).font(.caption)
-                } else {
-                    Text("L'IA peut faire des erreurs. Veuillez vérifier les réponses.").foregroundColor(.secondary).font(.caption)
-                }
-            }
-            .padding(.top, 4)
+            // Chargement, erreurs et aide
+            ChatStatusView(
+                onReloadModels: onActiveChatChanged,
+                onRegenerate: regenerateAction
+            )
             
             // Textes et fichiers joints
             AttachmentsBarView(
