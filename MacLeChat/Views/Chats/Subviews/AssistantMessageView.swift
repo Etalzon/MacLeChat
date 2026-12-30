@@ -7,7 +7,8 @@ import AppKit
 
 struct AssistantMessageView: View {
     let content: String
-    let imageBase64: String?
+    // Données de l'image générée
+    let imageData: Data?
     let isImageGeneration: Bool
     let isGenerating: Bool
     let isLastMessage: Bool
@@ -26,8 +27,8 @@ struct AssistantMessageView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             
-            if isImageGeneration, let imageBase64 = imageBase64,
-               let data = Data(base64Encoded: imageBase64),
+            // Affichage de l'image
+            if isImageGeneration, let data = imageData,
                let nsImage = NSImage(data: data) {
                 Image(nsImage: nsImage)
                     .resizable()
@@ -78,8 +79,8 @@ struct AssistantMessageView: View {
                 HStack(spacing: 12) { // J'ai ajouté un espacement entre les boutons
                     // Bouton Copier
                     Button(action: {
-                        if isImageGeneration, let imageBase64 = imageBase64,
-                           let data = Data(base64Encoded: imageBase64),
+                        // Copie de l'image
+                        if isImageGeneration, let data = imageData,
                            let nsImage = NSImage(data: data) {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.writeObjects([nsImage])

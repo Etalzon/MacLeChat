@@ -380,7 +380,8 @@ final class MessageViewModel {
                 let finalResponseText = responseText
                 
                 await MainActor.run {
-                    newMessage.generatedImageBase64 = png.base64EncodedString()
+                    // Image enregistrée directement en Data
+                    newMessage.generatedImageData = png
                     newMessage.response = finalResponseText
                     activeChat.modifiedAt = .now
                     self.tempResponse = ""

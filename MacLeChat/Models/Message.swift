@@ -21,6 +21,15 @@ final class Message {
     var isImageGeneration: Bool = false
     var generatedImageBase64: String?
     
+    // Image générée, enregistrée hors de la base si elle est volumineuse
+    @Attribute(.externalStorage) var generatedImageData: Data?
+    
+    // MARK: - Lecture de l'image
+    // Nouveau format en priorité, sinon ancienne image en base64
+    var generatedImage: Data? {
+        generatedImageData ?? generatedImageBase64.flatMap { Data(base64Encoded: $0) }
+    }
+    
     var chat: Chat?
     
     init(prompt: String) {

@@ -226,7 +226,8 @@ struct ChatView: View {
         
         AssistantMessageView(
             content: content,
-            imageBase64: message.generatedImageBase64,
+            // Image au nouveau ou à l'ancien format
+            imageData: message.generatedImage,
             isImageGeneration: message.isImageGeneration,
             isGenerating: messageViewModel.loading == .generate,
             isLastMessage: isLast,

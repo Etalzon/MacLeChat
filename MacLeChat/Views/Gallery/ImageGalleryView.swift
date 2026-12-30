@@ -8,12 +8,18 @@ struct ImageGalleryView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     
+    // Toutes les générations d'images
     @Query(
-        filter: #Predicate<Message> { $0.generatedImageBase64 != nil },
+        filter: #Predicate<Message> { $0.isImageGeneration == true },
         sort: \Message.createdAt,
         order: .reverse
     )
-    private var imageMessages: [Message]
+    private var allImageMessages: [Message]
+    
+    // Seulement celles qui contiennent une image
+    private var imageMessages: [Message] {
+        allImageMessages.filter { $0.generatedImageData != nil || $0.generatedImageBase64 != nil }
+    }
     
     @State private var selectedMessage: Message?
     
@@ -68,8 +74,8 @@ struct GalleryCell: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let base64 = message.generatedImageBase64,
-               let data = Data(base64Encoded: base64),
+            // Image au nouveau ou à l'ancien format
+            if let data = message.generatedImage,
                let nsImage = NSImage(data: data) {
                 Image(nsImage: nsImage)
                     .resizable()
@@ -120,8 +126,8 @@ struct ImagePreviewSheet: View {
                     .keyboardShortcut(.cancelAction)
             }
             
-            if let base64 = message.generatedImageBase64,
-               let data = Data(base64Encoded: base64),
+            // Image au nouveau ou à l'ancien format
+            if let data = message.generatedImage,
                let nsImage = NSImage(data: data) {
                 Image(nsImage: nsImage)
                     .resizable()
