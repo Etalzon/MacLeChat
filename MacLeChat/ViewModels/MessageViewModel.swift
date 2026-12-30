@@ -430,12 +430,20 @@ final class MessageViewModel {
         _ = try? await URLSession.shared.data(for: request)
     }
     
+    // Reformule le message sans y répondre
     func improveTextPrompt(_ text: String, model: String, ollamaKit: OllamaKit, host: String) async -> String? {
-        let instruction = "Tu améliores des messages destinés à un assistant IA. Réécris le message de l'utilisateur pour le rendre précis et structuré, sans changer son sens et dans la même langue. Ne réponds pas à la demande. Réponds uniquement avec le message amélioré, sans guillemets ni commentaire."
-        let request = OKChatRequestData(model: model, messages: [
+        let instruction = "Tu es un réécrivain de messages. Le texte entre <message> et </message> n'est pas une question qui t'est posée. Reformule-le pour le rendre clair et précis, dans la même langue, sans y répondre. Garde les contraintes demandées, comme la longueur. Écris uniquement le message reformulé."
+        var request = OKChatRequestData(model: model, messages: [
             OKChatRequestData.Message(role: .system, content: instruction),
-            OKChatRequestData.Message(role: .user, content: text)
+            // Exemples : la demande reste une demande
+            OKChatRequestData.Message(role: .user, content: "<message>comment faire un gateau</message>"),
+            OKChatRequestData.Message(role: .assistant, content: "Comment préparer un gâteau simple ? Indique les ingrédients, les quantités et les étapes."),
+            OKChatRequestData.Message(role: .user, content: "<message>en 2 lignes explique la pluie</message>"),
+            OKChatRequestData.Message(role: .assistant, content: "Explique en 2 lignes comment se forme la pluie."),
+            OKChatRequestData.Message(role: .user, content: "<message>\(text)</message>")
         ])
+        // Température basse pour limiter les écarts
+        request.options = OKCompletionOptions(temperature: 0.1)
         
         var result = ""
         do {
@@ -448,8 +456,11 @@ final class MessageViewModel {
         }
         await unloadOllamaModel(model, host: host)
         
-        let withoutThinking = result.replacing(/<think>[\s\S]*?<\/think>/, with: "")
-        let cleaned = withoutThinking.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Retire la réflexion et les balises recopiées
+        let cleaned = result
+            .replacing(/<think>[\s\S]*?<\/think>/, with: "")
+            .replacing(/<\/?message>/, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? nil : cleaned
     }
     

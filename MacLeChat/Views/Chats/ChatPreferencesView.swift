@@ -28,13 +28,9 @@ struct ChatPreferencesView: View {
         chatViewModel.models.filter { !hiddenTextModels.contains($0) }
     }
     
-    // Choix fait dans les réglages de l'app
-    @AppStorage(PromptHelperStore.key) private var promptHelperJSON = PromptHelperStore.defaultJSON
-    
     // Modèles proposés pour l'assistant de prompt (texte)
     private var promptHelperModels: [String] {
-        let names = TextModelVisibilityStore.decode(promptHelperJSON)
-        return selectableModels.filter { names.contains($0) }
+        chatViewModel.smallModels
     }
     
     var body: some View {

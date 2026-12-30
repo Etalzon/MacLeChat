@@ -36,7 +36,11 @@ final class ChatViewModel {
 
     private static let imageModelKeywords = ["z-image"]
 
+    // Modèles « z-image » pour l'assistant d'image
     var imagePromptModels: [String] = []
+    
+    // Petits modèles texte pour l'assistant de prompt
+    var smallModels: [String] = []
 
     init(modelContext: ModelContext) {
         self.modelContext = modelContext
@@ -91,6 +95,13 @@ final class ChatViewModel {
                     }
                 }
 
+                // 6 Go maximum, sans les modèles d'embedding ni les modèles distants
+                let smallModelNames = models.models
+                    .filter { modelNames.contains($0.name) }
+                    .filter { $0.size > 100_000_000 && $0.size <= 6_000_000_000 }
+                    .map { $0.name }
+                    .filter { !$0.lowercased().contains("embed") }
+                
                 // Modèle servi par llama-server, s'il est lancé
                 let llamaModels = await llamaServerModels()
                 
@@ -98,6 +109,7 @@ final class ChatViewModel {
                     // Modèles Ollama + llama-server
                     self.models = modelNames + llamaModels
                     self.imagePromptModels = promptModelNames
+                    self.smallModels = smallModelNames
 
                     if case .fetchModels = self.error {
                         self.error = nil
