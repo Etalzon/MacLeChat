@@ -12,6 +12,8 @@ final class MessageViewModel {
     private var modelContext: ModelContext
     private var generationTask: Task<Void, Never>?
     private var currentGenerationID: UUID = UUID()
+    // Ancienne réponse gardée pendant une régénération
+    private var regenerationBackup: (message: Message, response: String)?
     
     var messages: [Message] = []
     var tempResponse: String = ""
@@ -190,6 +192,8 @@ final class MessageViewModel {
                     activeChat.modifiedAt = .now
                     try? modelContext.save()
                     tempResponse = ""
+                    // Titre pour llama-server, qui n'envoie pas de signal de fin
+                    if self.messages.count == 1 { generateTitle(ollamaKit, activeChat: activeChat) }
                 }
             } catch {
                 if currentGenerationID == myGenerationID {
@@ -202,8 +206,13 @@ final class MessageViewModel {
         }
     }
     
+    // MARK: -
     func regenerate(_ ollamaKit: OllamaKit, activeChat: Chat) {
         guard let lastMessage = messages.last else { return }
+        // Sauvegarde de la réponse avant de l'effacer
+        if let response = lastMessage.response {
+            regenerationBackup = (lastMessage, response)
+        }
         lastMessage.response = nil
         
         generationTask?.cancel()
@@ -217,7 +226,8 @@ final class MessageViewModel {
         self.tempResponse = ""
         
         generationTask = Task {
-            defer { self.loading = nil }
+            // Seule la génération en cours peut retirer l'indicateur
+            defer { if currentGenerationID == myGenerationID { self.loading = nil } }
             
             do {
                 var requestMessages = [OKChatRequestData.Message]()
@@ -280,6 +290,8 @@ final class MessageViewModel {
         }
     }
     
+    // MARK: - Titre automatique
+    // Le titre court reste en place tant que le modèle n'a rien renvoyé
     private func generateTitle(_ ollamaKit: OllamaKit, activeChat: Chat) {
         var requestMessages = [OKChatRequestData.Message]()
         for message in messages {
@@ -292,32 +304,41 @@ final class MessageViewModel {
         let userMessage = OKChatRequestData.Message(role: .user, content: "Just reply with a short title about this conversation. One line maximum. No markdown.")
         requestMessages.append(userMessage)
         
+        // Mêmes réglages pour éviter un rechargement du modèle
+        var titleRequest = OKChatRequestData(model: activeChat.model, messages: requestMessages)
+        titleRequest.options = completionOptions(for: activeChat)
+        let request = titleRequest
+        
+        // Identifiant de la génération qui a demandé le titre
+        let myGenerationID = currentGenerationID
+        
         generationTask = Task {
-            defer { self.loading = nil }
-            activeChat.name = "Nouvelle conversation"
+            defer { if currentGenerationID == myGenerationID { self.loading = nil } }
             var title: String = ""
             do {
                 var isReasoningContent = false
-                // Mêmes réglages pour éviter un rechargement du modèle
-                var titleRequest = OKChatRequestData(model: activeChat.model, messages: requestMessages)
-                titleRequest.options = completionOptions(for: activeChat)
-                for try await chunk in ollamaKit.chat(data: titleRequest) {
+                // Flux Ollama ou llama-server selon le modèle
+                for try await chunk in responseStream(ollamaKit, request: request) {
                     if Task.isCancelled { break }
-                    guard let content = chunk.message?.content else { continue }
+                    let content = chunk.content
                     if content.contains("<think>") { isReasoningContent = true; continue }
                     if content.contains("</think>") { isReasoningContent = false; continue }
                     if !isReasoningContent {
                         title += content
-                        if title.isEmpty == false { activeChat.name = title.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)) }
+                        // Un titre vide ne remplace jamais le titre court
+                        let cleanedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+                        if !cleanedTitle.isEmpty { activeChat.name = cleanedTitle }
                     }
-                    if chunk.done { activeChat.modifiedAt = .now }
                 }
+                activeChat.modifiedAt = .now
+                try? modelContext.save()
             } catch {
                 self.error = .generateTitle(error.localizedDescription)
             }
         }
     }
     
+    // MARK: -
     func cancelGeneration() {
         generationTask?.cancel()
         generationTask = nil
@@ -327,6 +348,10 @@ final class MessageViewModel {
         if let lastMessage = self.messages.last {
             if lastMessage.response == nil && !tempResponse.isEmpty {
                 lastMessage.response = cleanResponse(tempResponse)
+                try? modelContext.save()
+            } else if lastMessage.response == nil, let backup = regenerationBackup, backup.message === lastMessage {
+                // Stop avant le premier mot : on restaure l'ancienne réponse
+                lastMessage.response = backup.response
                 try? modelContext.save()
             } else if lastMessage.response == nil {
                 modelContext.delete(lastMessage)
