@@ -28,6 +28,17 @@ struct ChatPreferencesView: View {
         chatViewModel.models.filter { !hiddenTextModels.contains($0) }
     }
     
+    // Petits modèles sans réflexion, adaptés à la réécriture de prompts
+    private static let promptHelperNames: Set<String> = [
+        "gemma3:4b",
+        "qwen2.5-7b-instruct:latest"
+    ]
+    
+    // Modèles proposés pour l'assistant de prompt (texte)
+    private var promptHelperModels: [String] {
+        selectableModels.filter { Self.promptHelperNames.contains($0) }
+    }
+    
     var body: some View {
         if let activeChat = chatViewModel.activeChat {
             @Bindable var chat = activeChat
@@ -85,7 +96,8 @@ struct ChatPreferencesView: View {
                             
                             Picker("Assistant de prompt (texte)", selection: $textPromptAssistantModel) {
                                 Text("Aucun").tag("")
-                                ForEach(selectableModels, id: \.self) { model in
+                                // Uniquement les modèles d'aide au prompt
+                                ForEach(promptHelperModels, id: \.self) { model in
                                     Text("✨ \(model)").tag(model)
                                 }
                             }
