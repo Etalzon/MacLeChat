@@ -6,7 +6,7 @@
 
 **MacLeChat** est une application macOS native, open-source et 100 % locale pour interagir avec vos modèles d'IA (LLMs) et générer des images. Basée sur le projet **Ollamac** de Kevin Hermawan, cette version a été entièrement repensée et enrichie de nombreuses fonctionnalités pour devenir une suite créative et conversationnelle complète.
 
-Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
+Par défaut, tout fonctionne sur votre Mac. La recherche Web, si elle est activée, envoie votre question à DuckDuckGo.
 
 ---
 
@@ -14,6 +14,7 @@ Aucune donnée n'est envoyée sur internet. Tout fonctionne sur votre Mac.
 
 ### 🧠 Intelligence Artificielle
 - **Chat avec Ollama** : Dialoguez avec vos modèles locaux (`llama3`, `qwen`, `gemma`, etc.) sans aucune connexion internet.
+- **Réglages du modèle** : température, Top P, Top K, contexte et pénalité de répétition sont transmis à Ollama (pas à `llama-server`).
 - **Qwen4 via llama.cpp** : MacLeChat lance `llama-server` à la demande pour les modèles en deux fichiers (GGUF + engram).
 - **Libérer la mémoire** : un bouton arrête `llama-server` (arrêt automatique avec ⌘Q) et « Chargement du modèle… » s’affiche au démarrage.
 - **Génération d'images (Mirage)** : Générez des images en local via des modèles de diffusion au format `.gguf` (Z-Image-Turbo, Flux, SDXL, etc.).
@@ -127,11 +128,12 @@ MacLeChat/
 ├── App/                # Point d'entrée de l'application
 ├── Extensions/         # Extensions (Color, Defaults, etc.)
 ├── Models/             # Modèles de données (Chat, Message, Persona)
-├── Services/           # Services externes (Mirage, DuckDuckGo)
+├── Services/           # Services (Mirage, DuckDuckGo, llama-server, préparation des messages)
 ├── Utils/              # Utilitaires (Export PDF, Speech, OCR, etc.)
 ├── ViewModels/         # Logique métier (ChatViewModel, MessageViewModel)
 └── Views/              # Interface utilisateur (SwiftUI)
     ├── Chats/          # Vues de chat et préférences
+    │   └── Subviews/   # Composants du chat et des réglages
     └── Sidebar/        # Barre latérale et réglages
 ```
 
@@ -182,6 +184,7 @@ R : Oui, à 100%. Seule la fonction "Recherche Web" (si activée) nécessite une
 - [x] Bouton ✨ Améliorer : assistant de prompt pour le texte saisi
 - [x] Prise en charge de Qwen4 avec `llama-server`
 - [x] Bouton « Libérer la mémoire » et indicateur de chargement
+- [x] Découpage des grandes vues en composants
 
 ---
 
