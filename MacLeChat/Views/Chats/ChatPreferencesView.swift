@@ -36,7 +36,8 @@ struct ChatPreferencesView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     
                     // MARK: - 1. GÉNÉRATION D'IMAGES (MIRAGE) — VOLET ROULANT
-                    MirageSettingsView(textModels: selectableModels)
+                    // Assistant d'image : les modèles « z-image » d'Ollama
+                    MirageSettingsView(textModels: chatViewModel.imagePromptModels)
                     
                     Divider()
                     
