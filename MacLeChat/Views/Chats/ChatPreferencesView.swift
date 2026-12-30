@@ -353,6 +353,20 @@ struct ChatPreferencesView: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)
+        
+        // Arrêt de llama-server pour libérer la mémoire
+        Button(role: .destructive) {
+            LlamaServerManager.shared.stop()
+        } label: {
+            HStack {
+                Image(systemName: "stop.circle")
+                Text("Arrêter le serveur")
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .disabled(LlamaServerManager.shared.isLoading)
+        .help("Arrête llama-server (Qwen4). Ollama reste actif.")
     }
 }
 
