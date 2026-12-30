@@ -239,21 +239,6 @@ struct ChatView: View {
         .padding(.top).padding(.horizontal).listRowSeparator(.hidden)
         .if(isLast) { view in view.padding(.bottom) }
     }
-    
-    // MARK: - Bibliothèque de prompts
-    @ViewBuilder
-    private var promptChipsRow: some View {
-        if !promptDefinitions.isEmpty {
-            // Centrés s'ils tiennent, sinon défilement horizontal
-            ViewThatFits(in: .horizontal) {
-                promptChips
-                ScrollView(.horizontal, showsIndicators: false) {
-                    promptChips
-                }
-            }
-            .frame(maxWidth: .infinity)
-        }
-    }
 
     // MARK: - Boutons des prompts
     private var promptChips: some View {
@@ -282,7 +267,8 @@ struct ChatView: View {
     @ViewBuilder
     private var composerView: some View {
         VStack {
-            promptChipsRow
+            // Boutons de la bibliothèque de prompts
+            PromptChipsView(onSelect: applyPrompt)
             
             HStack(alignment: .bottom) {
                 Button(action: { isFileImporterPresented = true }) {
