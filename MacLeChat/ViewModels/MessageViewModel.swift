@@ -168,7 +168,8 @@ final class MessageViewModel {
                     requestMessages.append(OKChatRequestData.Message(role: .system, content: systemPrompt))
                 }
                 
-                for msg in self.messages {
+                // Les générations d'images ne font pas partie de la discussion texte
+                for msg in self.messages where !msg.isImageGeneration {
                     let contentToSend = msg.fullPrompt ?? msg.prompt
                     requestMessages.append(OKChatRequestData.Message(role: .user, content: contentToSend, images: msg.imagesBase64))
                     if let response = msg.response {
