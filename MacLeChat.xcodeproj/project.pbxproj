@@ -65,6 +65,7 @@
 		C1507B9130E4F3AD0009B6C8 /* ModelParametersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B9030E4F3A90009B6C8 /* ModelParametersView.swift */; };
 		C1507B9330E4F6510009B6C8 /* MirageSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B9230E4F64E0009B6C8 /* MirageSettingsView.swift */; };
 		C1507B9530E534270009B6C8 /* PromptHelperModelsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B9430E534240009B6C8 /* PromptHelperModelsView.swift */; };
+		C1507B9730E53C040009B6C8 /* StoreLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B9630E53C000009B6C8 /* StoreLocation.swift */; };
 		C171211D30E07A3C00E03C50 /* LlamaServerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C171211C30E07A3A00E03C50 /* LlamaServerService.swift */; };
 		C172B90630CA46AB00E690D1 /* Mirage in Frameworks */ = {isa = PBXBuildFile; productRef = C172B90530CA46AB00E690D1 /* Mirage */; };
 		C172B90830CA475500E690D1 /* ImageGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C172B90730CA475000E690D1 /* ImageGenerator.swift */; };
@@ -147,6 +148,7 @@
 		C1507B9030E4F3A90009B6C8 /* ModelParametersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelParametersView.swift; sourceTree = "<group>"; };
 		C1507B9230E4F64E0009B6C8 /* MirageSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirageSettingsView.swift; sourceTree = "<group>"; };
 		C1507B9430E534240009B6C8 /* PromptHelperModelsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptHelperModelsView.swift; sourceTree = "<group>"; };
+		C1507B9630E53C000009B6C8 /* StoreLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreLocation.swift; sourceTree = "<group>"; };
 		C171211C30E07A3A00E03C50 /* LlamaServerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LlamaServerService.swift; sourceTree = "<group>"; };
 		C172B90730CA475000E690D1 /* ImageGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageGenerator.swift; sourceTree = "<group>"; };
 		C175B50E30D03010004674D3 /* ImageGalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageGalleryView.swift; sourceTree = "<group>"; };
@@ -243,6 +245,7 @@
 			isa = PBXGroup;
 			children = (
 				0A4D35842AF541D900846890 /* MacLeChatApp.swift */,
+				C1507B9630E53C000009B6C8 /* StoreLocation.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -599,6 +602,7 @@
 				C1507B8F30E4F1370009B6C8 /* MessagePreparer.swift in Sources */,
 				4A4A8EBE2D5047590065A5EC /* String+ReplaceAndTrim.swift in Sources */,
 				0A6E85102C5E6C670030A4AA /* MessageViewModel.swift in Sources */,
+				C1507B9730E53C040009B6C8 /* StoreLocation.swift in Sources */,
 				C1CB970630E083C9002EA5B6 /* LlamaServerManager.swift in Sources */,
 				0A6E85112C5E6C670030A4AA /* ChatViewModel.swift in Sources */,
 				175D318C2C64ADF9009B58E0 /* DefaultFontSizeField.swift in Sources */,

@@ -26,7 +26,8 @@ struct MacLeChatApp: App {
 
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([Chat.self, Message.self])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        // Base rangée dans le dossier de MacLeChat
+        let modelConfiguration = ModelConfiguration(schema: schema, url: StoreLocation.url())
         
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])

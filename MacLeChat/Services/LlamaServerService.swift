@@ -17,13 +17,15 @@ struct LlamaServerService: Sendable {
     }
 
     // MARK: - Réponse en continu
-    func chat(messages: [OKChatRequestData.Message]) -> AsyncThrowingStream<String, Error> {
+    // Les réglages sont facultatifs
+    func chat(messages: [OKChatRequestData.Message], options: OKCompletionOptions? = nil) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     // Lance le serveur s'il est arrêté
                     try await LlamaServerManager.shared.ensureRunning()
-                    let (bytes, response) = try await URLSession.shared.bytes(for: makeRequest(messages))
+                    // Requête avec les réglages de la conversation
+                    let (bytes, response) = try await URLSession.shared.bytes(for: makeRequest(messages, options: options))
                     guard (response as? HTTPURLResponse)?.statusCode == 200 else {
                         throw URLError(.badServerResponse)
                     }
@@ -56,15 +58,19 @@ struct LlamaServerService: Sendable {
     }
 
     // MARK: - Requête
-    private func makeRequest(_ messages: [OKChatRequestData.Message]) throws -> URLRequest {
+    private func makeRequest(_ messages: [OKChatRequestData.Message], options: OKCompletionOptions?) throws -> URLRequest {
         var request = URLRequest(url: baseURL.appending(path: "v1/chat/completions"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = 600
         let body = Body(
             messages: messages.map { Body.Item(role: $0.role.rawValue, content: $0.content) },
-            stream: true
+            stream: true,
+            // Réglages ignorés s'ils sont vides
+            temperature: options?.temperature,
+            top_p: options?.topP
         )
+
         request.httpBody = try JSONEncoder().encode(body)
         return request
     }
@@ -74,6 +80,9 @@ struct LlamaServerService: Sendable {
         struct Item: Encodable { let role: String; let content: String }
         let messages: [Item]
         let stream: Bool
+        // Noms attendus par llama-server
+        let temperature: Double?
+        let top_p: Double?
     }
 
     private struct Chunk: Decodable {

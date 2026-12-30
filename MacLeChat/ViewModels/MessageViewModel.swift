@@ -75,7 +75,8 @@ final class MessageViewModel {
             let task = Task {
                 do {
                     if request.model == LlamaServerService.modelName {
-                        for try await text in LlamaServerService().chat(messages: request.messages) {
+                        // Transmet aussi les réglages
+                        for try await text in LlamaServerService().chat(messages: request.messages, options: request.options) {
                             continuation.yield((content: text, done: false))
                         }
                     } else {
