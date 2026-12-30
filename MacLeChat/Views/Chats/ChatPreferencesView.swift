@@ -125,21 +125,6 @@ struct ChatPreferencesView: View {
                         }
                     }
                     
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Prompt système").font(.headline)
-                        
-                        TextEditor(text: Binding(
-                            get: { chat.systemPrompt ?? Defaults[.defaultSystemPrompt] },
-                            set: { chat.systemPrompt = $0 }
-                        ))
-                        .font(.body)
-                        .frame(minHeight: 80, maxHeight: 150)
-                        .padding(4)
-                        .background(Color(NSColor.textBackgroundColor))
-                        .cornerRadius(8)
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.3), lineWidth: 1))
-                    }
-                    
                     Divider()
                     
                     // MARK: - 4. CONFIDENTIALITÉ

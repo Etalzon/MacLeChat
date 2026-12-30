@@ -17,7 +17,7 @@ Par défaut, tout fonctionne sur votre Mac. La recherche Web, si elle est activ�
 - **Réglages du modèle** : température, Top P, Top K, contexte et pénalité de répétition sont transmis à Ollama. La température et le Top P sont aussi transmis à `llama-server`.
 - **Qwen4 via llama.cpp** : MacLeChat lance `llama-server` à la demande pour les modèles en deux fichiers (GGUF + engram).
 - **Libérer la mémoire** : le bouton « Arrêter le serveur » arrête `llama-server` (arrêt automatique avec ⌘Q) et « Chargement du modèle… » s’affiche au démarrage.
-- **Modèles d’aide au prompt** : ceux de l’assistant texte se choisissent dans les réglages (⌘,).
+- **Modèles d’aide au prompt** : l’assistant texte propose automatiquement les modèles Ollama de 6 Go maximum.
 - **Base de données** : rangée dans `~/Library/Application Support/MacLeChat/Database`.
 - **Génération d'images (Mirage)** : Générez des images en local via des modèles de diffusion au format `.gguf` (Z-Image-Turbo, Flux, SDXL, etc.).
 - **Personas (Rôles)** : Utilisez des rôles pré-définis (Développeur, Écrivain, Plan de développement) avec leurs propres prompts système.
