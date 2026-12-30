@@ -15,21 +15,10 @@ struct ChatPreferencesView: View {
     @State private var editingModelDescription: String? = nil
     @State private var descriptionDraft: String = ""
     
-    @AppStorage("selectedDiffusionModel") private var selectedDiffusionModel = "z-image-turbo-Q3_K_M.gguf"
-    @AppStorage("diffusionModelDirectory") private var diffusionModelDirectory = "/Volumes/Samsung 1T/OllaModel"
-    @AppStorage("imagePromptAssistantModel") private var imagePromptAssistantModel = ""
+    
     @AppStorage("textPromptAssistantModel") private var textPromptAssistantModel = ""
-    
-    @AppStorage("imageResolution") private var imageResolution: Int = 512
-    @AppStorage("imageSteps") private var imageSteps: Int = 4
-    @AppStorage("negativePrompt") private var negativePrompt: String = "low quality, blurry, bad anatomy, watermark, text"
-    
-    @AppStorage("isMirageExpanded") private var isMirageExpanded: Bool = true
-    @AppStorage("isTextParamsExpanded") private var isTextParamsExpanded: Bool = true
-    
+        
     @AppStorage("hiddenTextModelsJSON") private var hiddenTextModelsJSON: String = "[\"mimo-v2.6:latest\",\"deepseek-r1:14b\"]"
-    
-    @State private var imageGenerator = ImageGenerator.shared
     
     private var hiddenTextModels: Set<String> {
         TextModelVisibilityStore.decode(hiddenTextModelsJSON)
@@ -47,161 +36,7 @@ struct ChatPreferencesView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     
                     // MARK: - 1. GÉNÉRATION D'IMAGES (MIRAGE) — VOLET ROULANT
-                    VStack(alignment: .leading, spacing: 16) {
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.22)) {
-                                isMirageExpanded.toggle()
-                            }
-                        } label: {
-                            HStack {
-                                Text("Génération d'images (Mirage)")
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                
-                                Spacer()
-                                
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                                    .rotationEffect(.degrees(isMirageExpanded ? 90 : 0))
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        
-                        if isMirageExpanded {
-                            VStack(alignment: .leading, spacing: 16) {
-                                // Modèle de diffusion
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Picker("Modèle de diffusion", selection: $selectedDiffusionModel) {
-                                        if chatViewModel.diffusionModels.isEmpty {
-                                            Text("Aucun fichier .gguf trouvé").tag("")
-                                        } else {
-                                            ForEach(chatViewModel.diffusionModels, id: \.self) { model in
-                                                Text("🎨 \(model)").tag(model)
-                                            }
-                                        }
-                                    }
-                                    .labelsHidden()
-                                    .frame(maxWidth: .infinity, alignment: .trailing)
-                                }
-                                
-                                // Dossier des modèles
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Dossier des modèles")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                    
-                                    HStack(spacing: 8) {
-                                        TextField("/Volumes/Samsung 1T/OllaModel", text: $diffusionModelDirectory)
-                                            .textFieldStyle(.roundedBorder)
-                                        
-                                        Button("Choisir…") {
-                                            chooseDiffusionFolder()
-                                        }
-                                        .buttonStyle(.plain)
-                                        .foregroundStyle(Color.accentColor)
-                                    }
-                                }
-                                
-                                // Libérer le modèle
-                                HStack(spacing: 12) {
-                                    let isLoaded = imageGenerator.loadedModelName != nil
-                                    
-                                    Button("Libérer le modèle") {
-                                        imageGenerator.unload()
-                                    }
-                                    .buttonStyle(.plain)
-                                    .foregroundStyle(isLoaded ? Color.accentColor : .secondary)
-                                    .disabled(!isLoaded)
-                                    
-                                    Text(isLoaded ? "Modèle chargé" : "Modèle libéré")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                
-                                // Assistant de prompt (Ollama)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Assistant de prompt (Ollama)")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                    
-                                    Picker("Assistant de prompt (Ollama)", selection: $imagePromptAssistantModel) {
-                                        Text("Aucun").tag("")
-                                        ForEach(selectableModels, id: \.self) { model in
-                                            Text("✨ \(model)").tag(model)
-                                        }
-                                    }
-                                    .labelsHidden()
-                                    .frame(maxWidth: .infinity, alignment: .trailing)
-                                    
-                                    Text("Le modèle choisi améliore votre demande avant l'envoi à Mirage. Le générateur d'images reste le fichier .gguf ci-dessus.")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                                
-                                // Résolution
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text("Résolution")
-                                        Spacer()
-                                        Text("\(imageResolution) x \(imageResolution)")
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Picker("", selection: $imageResolution) {
-                                        Text("512 x 512").tag(512)
-                                        Text("768 x 768").tag(768)
-                                        Text("1024 x 1024").tag(1024)
-                                    }
-                                    .pickerStyle(.segmented)
-                                }
-                                
-                                // Étapes
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text("Étapes")
-                                        Spacer()
-                                        Text("\(imageSteps)")
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Slider(value: Binding(
-                                        get: { Double(imageSteps) },
-                                        set: { imageSteps = Int($0) }
-                                    ), in: 1...20, step: 1)
-                                    
-                                    Text("Plus d'étapes = image plus propre, mais génération plus lente.")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                                
-                                // Prompt Négatif
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Prompt négatif (à éviter)")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                    
-                                    TextEditor(text: $negativePrompt)
-                                        .font(.body)
-                                        .frame(height: 60)
-                                        .padding(4)
-                                        .background(Color(NSColor.textBackgroundColor))
-                                        .cornerRadius(6)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 6)
-                                                .stroke(Color.gray.opacity(0.3), lineWidth: 1)
-                                        )
-                                    
-                                    Text("Ex: low quality, blurry, bad anatomy, watermark, text")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                        }
-                    }
-                    .onAppear {
-                        chatViewModel.fetchDiffusionModels()
-                    }
+                    MirageSettingsView(textModels: selectableModels)
                     
                     Divider()
                     
@@ -319,110 +154,7 @@ struct ChatPreferencesView: View {
                     Divider()
                     
                     // MARK: - 5. PARAMÈTRES DE GÉNÉRATION TEXTE — VOLET ROULANT
-                    VStack(alignment: .leading, spacing: 16) {
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.22)) {
-                                isTextParamsExpanded.toggle()
-                            }
-                        } label: {
-                            HStack {
-                                Text("Paramètres de génération (Texte)")
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                
-                                Spacer()
-                                
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                                    .rotationEffect(.degrees(isTextParamsExpanded ? 90 : 0))
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        
-                        if isTextParamsExpanded {
-                            VStack(alignment: .leading, spacing: 16) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text("Température")
-                                        Spacer()
-                                        Text(String(format: "%.1f", chat.temperature ?? 0.7)).foregroundStyle(.secondary)
-                                    }
-                                    Slider(value: Binding(
-                                        get: { chat.temperature ?? 0.7 },
-                                        set: { chat.temperature = $0 }
-                                    ), in: 0.0...2.0, step: 0.1)
-                                    Text("C'est la créativité. (Basse = logique et prévisible / Haute = imaginatif et surprenant).")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text("Top P")
-                                        Spacer()
-                                        Text(String(format: "%.1f", chat.topP ?? 0.9)).foregroundStyle(.secondary)
-                                    }
-                                    Slider(value: Binding(
-                                        get: { chat.topP ?? 0.9 },
-                                        set: { chat.topP = $0 }
-                                    ), in: 0.0...1.0, step: 0.1)
-                                    Text("C'est la diversité du vocabulaire. (Bas = reste dans les sentiers battus / Haut = explore des mots plus rares).")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text("Top K")
-                                        Spacer()
-                                        Text("\(chat.topK ?? 40)").foregroundStyle(.secondary)
-                                    }
-                                    Slider(value: Binding(
-                                        get: { Double(chat.topK ?? 40) },
-                                        set: { chat.topK = Int($0) }
-                                    ), in: 1...100, step: 1)
-                                    Text("C'est le nombre de choix de mots à chaque étape. (Bas = très ciblé / Haut = plus de possibilités).")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text("Taille du contexte (jetons)")
-                                        Spacer()
-                                        Text("\(chat.numCtx ?? 4096)").foregroundStyle(.secondary)
-                                    }
-                                    Picker("", selection: Binding(
-                                        get: { chat.numCtx ?? 4096 },
-                                        set: { chat.numCtx = $0 }
-                                    )) {
-                                        Text("2048").tag(2048)
-                                        Text("4096").tag(4096)
-                                        Text("8192").tag(8192)
-                                        Text("16384").tag(16384)
-                                        Text("32768").tag(32768)
-                                    }
-                                    .pickerStyle(.segmented)
-                                    Text("C'est la mémoire de l'IA. (Plus c'est haut, plus elle se souvient du début de la conversation).")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text("Pénalité de répétition")
-                                        Spacer()
-                                        Text(String(format: "%.1f", chat.repeatPenalty ?? 1.1)).foregroundStyle(.secondary)
-                                    }
-                                    Slider(value: Binding(
-                                        get: { chat.repeatPenalty ?? 1.1 },
-                                        set: { chat.repeatPenalty = $0 }
-                                    ), in: 0.5...2.0, step: 0.1)
-                                    Text("C'est l'anti-bégaiement. (Plus c'est haut, plus l'IA évite de répéter les mêmes phrases en boucle).")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                        }
-                    }
+                    ModelParametersView(chat: chat)
                     
                     Divider()
                     
@@ -482,21 +214,6 @@ struct ChatPreferencesView: View {
         } else {
             Text("Aucune conversation sélectionnée").foregroundStyle(.secondary)
         }
-    }
-    
-    // MARK: - Helpers
-    
-    private func chooseDiffusionFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = URL(fileURLWithPath: diffusionModelDirectory)
-        
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        diffusionModelDirectory = url.path
-        ImageGenerator.shared.unload()
-        chatViewModel.fetchDiffusionModels()
     }
     
     private func applyHostAndRefresh(for chat: Chat) {

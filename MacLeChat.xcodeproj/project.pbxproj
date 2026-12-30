@@ -62,6 +62,8 @@
 		C1507B8B30E4ED7B0009B6C8 /* AttachmentsBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B8A30E4ED780009B6C8 /* AttachmentsBarView.swift */; };
 		C1507B8D30E4EEF70009B6C8 /* ChatStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B8C30E4EEF30009B6C8 /* ChatStatusView.swift */; };
 		C1507B8F30E4F1370009B6C8 /* MessagePreparer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B8E30E4F1340009B6C8 /* MessagePreparer.swift */; };
+		C1507B9130E4F3AD0009B6C8 /* ModelParametersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B9030E4F3A90009B6C8 /* ModelParametersView.swift */; };
+		C1507B9330E4F6510009B6C8 /* MirageSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B9230E4F64E0009B6C8 /* MirageSettingsView.swift */; };
 		C171211D30E07A3C00E03C50 /* LlamaServerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C171211C30E07A3A00E03C50 /* LlamaServerService.swift */; };
 		C172B90630CA46AB00E690D1 /* Mirage in Frameworks */ = {isa = PBXBuildFile; productRef = C172B90530CA46AB00E690D1 /* Mirage */; };
 		C172B90830CA475500E690D1 /* ImageGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C172B90730CA475000E690D1 /* ImageGenerator.swift */; };
@@ -141,6 +143,8 @@
 		C1507B8A30E4ED780009B6C8 /* AttachmentsBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentsBarView.swift; sourceTree = "<group>"; };
 		C1507B8C30E4EEF30009B6C8 /* ChatStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStatusView.swift; sourceTree = "<group>"; };
 		C1507B8E30E4F1340009B6C8 /* MessagePreparer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagePreparer.swift; sourceTree = "<group>"; };
+		C1507B9030E4F3A90009B6C8 /* ModelParametersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelParametersView.swift; sourceTree = "<group>"; };
+		C1507B9230E4F64E0009B6C8 /* MirageSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirageSettingsView.swift; sourceTree = "<group>"; };
 		C171211C30E07A3A00E03C50 /* LlamaServerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LlamaServerService.swift; sourceTree = "<group>"; };
 		C172B90730CA475000E690D1 /* ImageGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageGenerator.swift; sourceTree = "<group>"; };
 		C175B50E30D03010004674D3 /* ImageGalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageGalleryView.swift; sourceTree = "<group>"; };
@@ -313,6 +317,8 @@
 				C1507B8C30E4EEF30009B6C8 /* ChatStatusView.swift */,
 				0AF5662D2C6431FB00D6E01A /* CircleButton.swift */,
 				0AF566312C65582300D6E01A /* MessageButton.swift */,
+				C1507B9230E4F64E0009B6C8 /* MirageSettingsView.swift */,
+				C1507B9030E4F3A90009B6C8 /* ModelParametersView.swift */,
 				0ADB95EC2C5D42E200EB0C60 /* UserMessageView.swift */,
 				C1507B8830E4EB860009B6C8 /* PromptChipsView.swift */,
 			);
@@ -545,6 +551,7 @@
 				F20000000000000000000001 /* NetworkErrorMessage.swift in Sources */,
 				C191D96830B7189100D9B5F4 /* AttachmentValidator.swift in Sources */,
 				C171211D30E07A3C00E03C50 /* LlamaServerService.swift in Sources */,
+				C1507B9130E4F3AD0009B6C8 /* ModelParametersView.swift in Sources */,
 				C1507B8D30E4EEF70009B6C8 /* ChatStatusView.swift in Sources */,
 				0ADB95E62C5D3BAD00EB0C60 /* SidebarToolbarContent.swift in Sources */,
 				0ADB95E22C5D345100EB0C60 /* SidebarView.swift in Sources */,
@@ -559,6 +566,7 @@
 				0A6E85272C5E98B20030A4AA /* GeneralView.swift in Sources */,
 				0A6E852B2C5E9A250030A4AA /* ChatPreferencesView.swift in Sources */,
 				C11F778730CCFA9200052AE9 /* TextToSpeechManager.swift in Sources */,
+				C1507B9330E4F6510009B6C8 /* MirageSettingsView.swift in Sources */,
 				C1DAD8DE30BC52D30051458C /* SpellCheckedTextField.swift in Sources */,
 				C175B50F30D03014004674D3 /* ImageGalleryView.swift in Sources */,
 				0A6E851D2C5E98770030A4AA /* String+RemoveTrailingSlash.swift in Sources */,
