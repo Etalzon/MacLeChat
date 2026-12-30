@@ -16,7 +16,6 @@ struct ChatView: View {
 
     @Default(.codeHighlightingEnabled) private var codeHighlightingEnabled
     @Default(.fontSize) private var fontSize
-    @Default(.promptDefinitions) private var promptDefinitions
 
     @State private var ollamaKit: OllamaKit
     @State private var prompt: String = ""
@@ -239,30 +238,6 @@ struct ChatView: View {
         .padding(.top).padding(.horizontal).listRowSeparator(.hidden)
         .if(isLast) { view in view.padding(.bottom) }
     }
-
-    // MARK: - Boutons des prompts
-    private var promptChips: some View {
-        HStack(spacing: 6) {
-            ForEach(promptDefinitions) { prompt in
-                Button(action: { applyPrompt(prompt) }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: prompt.icon)
-                            .font(.system(size: 11))
-                        Text(prompt.name)
-                            .font(.system(size: 12, weight: .medium))
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.accentColor.opacity(0.18))
-                    .foregroundStyle(Color.accentColor)
-                    .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .help("Insérer le prompt « \(prompt.name) »")
-            }
-        }
-        .padding(.horizontal, 5)
-    }
     
     @ViewBuilder
     private var composerView: some View {
@@ -456,6 +431,7 @@ struct ChatView: View {
             return
         }
 
+        // Demande d'image
         let requestsImage = selectedFileURLs.isEmpty
             && attachedTexts.isEmpty
             && Self.isImageGenerationRequest(currentPrompt)
@@ -477,103 +453,35 @@ struct ChatView: View {
         self.prompt = ""
         
         Task {
-            var base64Images: [String] = []
-            var textFilesContent: [String] = []
-            var textFileNames: [String] = []
-            
-            for fileURL in fileURLs {
-                do {
-                    await MainActor.run { fileProgress[fileURL] = 0.0 }
-                    let loadedItems = try await AttachmentLoader.load(url: fileURL) { progressValue in
-                        Task { @MainActor in fileProgress[fileURL] = progressValue }
-                    }
-                    
-                    for item in loadedItems {
-                        switch item.kind {
-                        case .image:
-                            base64Images.append(item.data.base64EncodedString())
-                        case .text:
-                            if let text = String(data: item.data, encoding: .utf8) {
-                                textFileNames.append(fileURL.lastPathComponent)
-                                textFilesContent.append("Contenu du fichier \(fileURL.lastPathComponent) :\n\n\(text)")
-                            }
-                        case .pdf(let text):
-                            textFileNames.append(fileURL.lastPathComponent)
-                            textFilesContent.append("Contenu du PDF \(fileURL.lastPathComponent) :\n\n\(text)")
-                        }
-                    }
-                } catch {
-                    await MainActor.run {
-                        let importError = (error as? AttachmentError)
-                            ?? .unreadable(fileURL.lastPathComponent)
-                        attachmentErrors.append(importError)
-                        showAttachmentErrorAlert = true
-                        fileProgress[fileURL] = nil
-                    }
-                }
+            // Lecture des pièces jointes
+            let attachments = await MessagePreparer.loadAttachments(fileURLs) { url, progress in
+                fileProgress[url] = progress
+            }
+            if !attachments.errors.isEmpty {
+                attachmentErrors.append(contentsOf: attachments.errors)
+                showAttachmentErrorAlert = true
             }
             
-            await MainActor.run {
-                fileProgress.removeAll()
-                self.selectedFileURLs = []
-                self.attachedTexts = []
-            }
+            fileProgress.removeAll()
+            selectedFileURLs = []
+            attachedTexts = []
             
-            var webSearchContext: String? = nil
-            var didUseWebSearch = false
+            // Assemblage du prompt, avec recherche web si activée
+            let built = await MessagePreparer.buildPrompt(
+                question: currentPrompt,
+                pastedTexts: textsToAttach,
+                fileTexts: attachments.texts,
+                webSearchEnabled: activeChat.isWebSearchEnabled
+            )
+            if let error = built.webSearchError { webSearchError = error }
             
-            if activeChat.isWebSearchEnabled && !currentPrompt.isEmpty {
-                let searchQuery = String(currentPrompt.prefix(300))
-                do {
-                    let results = try await DuckDuckGoSearchService.search(query: searchQuery)
-                    if !results.isEmpty {
-                        var context = "\n\nRésultats de recherche Web :\n"
-                        for res in results {
-                            context += "- \(res.title) (\(res.url.absoluteString)) : \(res.snippet)\n"
-                        }
-                        webSearchContext = context
-                        didUseWebSearch = true
-                    }
-                } catch {
-                    await MainActor.run {
-                        webSearchError = error.localizedDescription
-                    }
-                }
-            }
-            
-            var finalPromptForAI: String? = nil
-            
-            if !textsToAttach.isEmpty {
-                let combinedTexts = textsToAttach.enumerated().map { index, text in "Texte collé \(index + 1) :\n\n\(text)" }.joined(separator: "\n\n---\n\n")
-                finalPromptForAI = combinedTexts
-                for (index, text) in textsToAttach.enumerated() { textFileNames.append("Texte collé \(index + 1) (\(text.count) car.)") }
-            }
-            
-            if !textFilesContent.isEmpty {
-                let filesString = textFilesContent.joined(separator: "\n\n---\n\n")
-                if let existingPrompt = finalPromptForAI { finalPromptForAI = existingPrompt + "\n\n---\n\n" + filesString } else { finalPromptForAI = filesString }
-            }
-            
-            if let webContext = webSearchContext {
-                let citationInstruction = "\n\n---\nIMPORTANT : À la fin de ta réponse, liste impérativement les sources que tu as utilisées. Formate chaque source sous forme de lien Markdown cliquable, par exemple : [Titre de la source](URL).\n"
-                
-                if let existingPrompt = finalPromptForAI {
-                    finalPromptForAI = existingPrompt + webContext + citationInstruction
-                } else {
-                    finalPromptForAI = webContext + citationInstruction
-                }
-            }
-            
-            if let existingPrompt = finalPromptForAI { finalPromptForAI = existingPrompt + "\n\n---\nMa question : \(currentPrompt)" }
-            
-            await MainActor.run {
-                messageViewModel.generate(
-                    ollamaKit, activeChat: activeChat, prompt: currentPrompt, aiPrompt: finalPromptForAI,
-                    imagesBase64: base64Images.isEmpty ? nil : base64Images,
-                    attachmentNames: textFileNames.isEmpty ? nil : textFileNames,
-                    usedWebSearch: didUseWebSearch
-                )
-            }
+            let names = attachments.names + built.pastedNames
+            messageViewModel.generate(
+                ollamaKit, activeChat: activeChat, prompt: currentPrompt, aiPrompt: built.aiPrompt,
+                imagesBase64: attachments.imagesBase64.isEmpty ? nil : attachments.imagesBase64,
+                attachmentNames: names.isEmpty ? nil : names,
+                usedWebSearch: built.usedWebSearch
+            )
         }
     }
     
