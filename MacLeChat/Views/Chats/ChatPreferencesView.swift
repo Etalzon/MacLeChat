@@ -404,9 +404,8 @@ struct PersonaPickerView: View {
             get: { chat.personaID ?? "" },
             set: { newValue in
                 chat.personaID = newValue
-                if let persona = ChatPersona(rawValue: newValue) {
-                    chat.systemPrompt = persona.systemPrompt
-                }
+                // Prompt et réglages du rôle choisi
+                chat.applyPersonaSettings()
             }
         )) {
             Text("Personnalisé").tag("")

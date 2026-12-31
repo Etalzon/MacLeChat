@@ -379,6 +379,8 @@ final class ChatViewModel {
         newChat.topK = chat.topK
         newChat.numCtx = chat.numCtx
         newChat.repeatPenalty = chat.repeatPenalty
+        // Conserve le choix des réglages
+        newChat.usesModelDefaults = chat.usesModelDefaults
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
 
@@ -417,6 +419,8 @@ final class ChatViewModel {
         newChat.topK = chat.topK
         newChat.numCtx = chat.numCtx
         newChat.repeatPenalty = chat.repeatPenalty
+        // Conserve le choix des réglages
+        newChat.usesModelDefaults = chat.usesModelDefaults
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
 
@@ -448,6 +452,8 @@ final class ChatViewModel {
         newChat.topK = chat.topK
         newChat.numCtx = chat.numCtx
         newChat.repeatPenalty = chat.repeatPenalty
+        // Conserve le choix des réglages
+        newChat.usesModelDefaults = chat.usesModelDefaults
         newChat.folderName = chat.folderName
         newChat.isWebSearchEnabled = chat.isWebSearchEnabled
 

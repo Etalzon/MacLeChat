@@ -60,7 +60,11 @@ final class MessageViewModel {
     // MARK: - Réglages du modèle
     // Convertit les réglages de la conversation au format Ollama
     private func completionOptions(for chat: Chat) -> OKCompletionOptions {
-        OKCompletionOptions(
+        // Seul le contexte est envoyé avec les réglages du modèle
+        if chat.usesModelDefaults {
+            return OKCompletionOptions(numCtx: chat.numCtx)
+        }
+        return OKCompletionOptions(
             numCtx: chat.numCtx,
             repeatPenalty: chat.repeatPenalty,
             temperature: chat.temperature,

@@ -14,6 +14,11 @@ struct ModelParametersView: View {
 
             if isExpanded {
                 VStack(alignment: .leading, spacing: 16) {
+                    
+                    // Laisse le modèle choisir ses réglages
+                    Toggle("Réglages du modèle", isOn: $chat.usesModelDefaults)
+                        .toggleStyle(.switch)
+                    
                     // Température
                     sliderRow(
                         title: "Température",
@@ -113,6 +118,8 @@ struct ModelParametersView: View {
                 Text(String(format: format, value.wrappedValue)).foregroundStyle(.secondary)
             }
             Slider(value: value, in: range, step: step)
+            // Grisé quand le modèle décide
+            .disabled(chat.usesModelDefaults)
             Text(help)
                 .font(.caption)
                 .foregroundStyle(.secondary)

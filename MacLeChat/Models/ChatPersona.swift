@@ -95,6 +95,32 @@ enum ChatPersona: String, CaseIterable, Identifiable {
         }
     }
     
+    // MARK: - Réglages de génération du rôle
+    struct Sampling {
+        let temperature: Double
+        let topP: Double
+        let topK: Int
+        let repeatPenalty: Double
+    }
+    
+    // Valeurs de départ, à ajuster selon tes essais
+    var sampling: Sampling {
+        switch self {
+        case .generalist:
+            Sampling(temperature: 0.7, topP: 0.9, topK: 40, repeatPenalty: 1.1)
+        case .expertDeveloper, .researcher:
+            Sampling(temperature: 0.4, topP: 0.9, topK: 40, repeatPenalty: 1.1)
+        case .creativeWriter:
+            Sampling(temperature: 0.9, topP: 0.95, topK: 60, repeatPenalty: 1.15)
+        case .legalAssistant:
+            Sampling(temperature: 0.3, topP: 0.9, topK: 40, repeatPenalty: 1.1)
+        case .tutor:
+            Sampling(temperature: 0.6, topP: 0.9, topK: 40, repeatPenalty: 1.1)
+        case .plan:
+            Sampling(temperature: 0.5, topP: 0.9, topK: 40, repeatPenalty: 1.1)
+        }
+    }
+    
     static func matching(systemPrompt: String?) -> ChatPersona? {
         guard let systemPrompt else { return nil }
         return allCases.first { $0.systemPrompt == systemPrompt }

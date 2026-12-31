@@ -19,6 +19,8 @@ final class Chat: Identifiable {
     var folderName: String?
     var numCtx: Int?
     var repeatPenalty: Double?
+    // Vrai : le modèle garde ses propres réglages
+    var usesModelDefaults: Bool = false
     
     var isWebSearchEnabled: Bool = true
     var isVerboseModeEnabled: Bool = false
@@ -44,8 +46,28 @@ final class Chat: Identifiable {
         self.topK = Defaults[.defaultTopK]
         self.numCtx = Defaults[.defaultNumCtx]
         self.repeatPenalty = Defaults[.defaultRepeatPenalty]
+        
+        // Réglages du rôle par défaut
+        applyPersonaSettings()
     }
 
+    // MARK: - Application du rôle
+    // Rôle connu : son prompt et ses réglages. Sinon : ceux du modèle
+    func applyPersonaSettings() {
+        guard let persona = ChatPersona(rawValue: personaID ?? "") else {
+            usesModelDefaults = true
+            return
+        }
+        systemPrompt = persona.systemPrompt
+        
+        let sampling = persona.sampling
+        temperature = sampling.temperature
+        topP = sampling.topP
+        topK = sampling.topK
+        repeatPenalty = sampling.repeatPenalty
+        usesModelDefaults = false
+    }
+    
     func synchronizeVerboseMode() {
         isVerboseModeEnabled = systemPrompt?
             .components(separatedBy: .newlines)
