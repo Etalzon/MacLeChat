@@ -15,12 +15,13 @@ Par défaut, tout fonctionne sur votre Mac. La recherche Web, si elle est activ�
 ### 🧠 Intelligence Artificielle
 - **Chat avec Ollama** : Dialoguez avec vos modèles locaux (`llama3`, `qwen`, `gemma`, etc.) sans aucune connexion internet.
 - **Réglages du modèle** : température, Top P, Top K, contexte et pénalité de répétition sont transmis à Ollama. La température et le Top P sont aussi transmis à `llama-server`.
+- **Réglages automatiques** : chaque rôle applique ses valeurs ; sans rôle, le modèle garde les siennes et seul le contexte est envoyé.
 - **Qwen4 via llama.cpp** : MacLeChat lance `llama-server` à la demande pour les modèles en deux fichiers (GGUF + engram).
 - **Libérer la mémoire** : le bouton « Arrêter le serveur » arrête `llama-server` (arrêt automatique avec ⌘Q) et « Chargement du modèle… » s’affiche au démarrage.
 - **Modèles d’aide au prompt** : l’assistant texte propose automatiquement les modèles Ollama de 6 Go maximum.
 - **Base de données** : rangée dans `~/Library/Application Support/MacLeChat/Database`.
 - **Génération d'images (Mirage)** : Générez des images en local via des modèles de diffusion au format `.gguf` (Z-Image-Turbo, Flux, SDXL, etc.).
-- **Personas (Rôles)** : Utilisez des rôles pré-définis (Développeur, Écrivain, Plan de développement) avec leurs propres prompts système.
+- **Personas (Rôles)** : Utilisez des rôles pré-définis (Développeur, Écrivain, Plan de développement) avec leurs propres prompts système, modifiables dans les réglages.
 - **Assistants de prompt (Optionnel)** : Un petit modèle Ollama peut réécrire vos demandes pour les images, et le bouton ✨ améliore votre message avant envoi.
 - **Recherche Web** : Enrichissez les réponses de l'IA avec une recherche DuckDuckGo (activable/désactivable par conversation) et des citations de sources cliquables.
 - **Dictée vocale** : Utilisez le microphone pour dicter vos messages.
@@ -187,6 +188,7 @@ R : Oui, à 100%. Seule la fonction "Recherche Web" (si activée) nécessite une
 - [x] Prise en charge de Qwen4 avec `llama-server`
 - [x] Bouton « Libérer la mémoire » et indicateur de chargement
 - [x] Découpage des grandes vues en composants
+- [x] Réglages de génération automatiques selon le rôle
 
 ---
 
