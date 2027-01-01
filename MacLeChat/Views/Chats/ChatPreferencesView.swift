@@ -32,6 +32,8 @@ struct ChatPreferencesView: View {
     private var promptHelperModels: [String] {
         chatViewModel.smallModels
     }
+    // Vrai quand llama-server répond
+    @State private var isServerUp = false
     
     var body: some View {
         if let activeChat = chatViewModel.activeChat {
@@ -336,6 +338,8 @@ struct ChatPreferencesView: View {
         // Arrêt de llama-server pour libérer la mémoire
         Button(role: .destructive) {
             LlamaServerManager.shared.stop()
+            // Grise le bouton sans attendre la prochaine vérification
+            isServerUp = false
         } label: {
             HStack {
                 Image(systemName: "stop.circle")
@@ -344,7 +348,14 @@ struct ChatPreferencesView: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)
-        .disabled(LlamaServerManager.shared.isLoading)
+        // Actif seulement si un serveur répond
+        .disabled(!isServerUp || LlamaServerManager.shared.isLoading)
+        .task {
+            while !Task.isCancelled {
+                isServerUp = await LlamaServerService().isAvailable()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
         .help("Arrête llama-server (Qwen4). Ollama reste actif.")
     }
 }

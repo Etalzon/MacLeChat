@@ -108,7 +108,7 @@ struct SidebarView: View {
                 .keyboardShortcut(",", modifiers: .command)
                 .padding(.leading, 32)
             }
-            .background(Color(NSColor.controlBackgroundColor).opacity(0.35))
+            .background(Color(NSColor.controlBackgroundColor))
         }
         .sheet(isPresented: $isNewTagPresented) {
             NewTagSheet(
