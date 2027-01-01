@@ -54,6 +54,9 @@ struct GeneralView: View {
         allModels.filter { !hiddenModels.contains($0) }.count
     }
     
+    // Fenêtre de suppression groupée
+    @State private var isBulkDeletePresented = false
+    
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -223,6 +226,24 @@ struct GeneralView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
+                }
+                
+                // MARK: - Conversations
+                Box {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Conversations")
+                            .font(.headline.weight(.semibold))
+                        Text("Supprimer les conversations sans dossier ni tag.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button("Choisir les conversations…") {
+                            isBulkDeletePresented = true
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .sheet(isPresented: $isBulkDeletePresented) {
+                    BulkDeleteSheet()
                 }
                 
                 // MARK: - Recherche Web (DuckDuckGo)

@@ -233,6 +233,18 @@ final class ChatViewModel {
         try? modelContext.save()
     }
 
+    // Suppression groupée par identifiants
+    func remove(ids: Set<UUID>) {
+        let doomed = chats.filter { ids.contains($0.id) }
+        if let activeChat, ids.contains(activeChat.id) {
+            self.activeChat = nil
+        }
+        chats.removeAll { ids.contains($0.id) }
+        selectedChats = selectedChats.filter { !ids.contains($0.id) }
+        doomed.forEach { modelContext.delete($0) }
+        try? modelContext.save()
+    }
+    
     func rename() {
         if let activeChat = activeChat {
             activeChat.name = chatNameTemp

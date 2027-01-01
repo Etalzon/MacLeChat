@@ -100,6 +100,10 @@ struct MacLeChatApp: App {
         
         Settings {
             SettingsView()
+                // Accès aux conversations pour la suppression groupée
+                .environment(chatViewModel)
+                .environment(messageViewModel)
+                .modelContainer(sharedModelContainer)
         }
     }
 

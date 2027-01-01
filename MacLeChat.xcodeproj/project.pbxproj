@@ -58,6 +58,7 @@
 		C11F778730CCFA9200052AE9 /* TextToSpeechManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11F778630CCFA8E00052AE9 /* TextToSpeechManager.swift */; };
 		C11F778930CCFBEE00052AE9 /* OCRService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11F778830CCFBEC00052AE9 /* OCRService.swift */; };
 		C11F778B30CD002500052AE9 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = C11F778A30CD002500052AE9 /* README.md */; };
+		C14076F330E83D9800ECE9D3 /* BulkDeleteSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14076F230E83D9400ECE9D3 /* BulkDeleteSheet.swift */; };
 		C1507B8930E4EB890009B6C8 /* PromptChipsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B8830E4EB860009B6C8 /* PromptChipsView.swift */; };
 		C1507B8B30E4ED7B0009B6C8 /* AttachmentsBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B8A30E4ED780009B6C8 /* AttachmentsBarView.swift */; };
 		C1507B8D30E4EEF70009B6C8 /* ChatStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1507B8C30E4EEF30009B6C8 /* ChatStatusView.swift */; };
@@ -140,6 +141,7 @@
 		C11F778630CCFA8E00052AE9 /* TextToSpeechManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextToSpeechManager.swift; sourceTree = "<group>"; };
 		C11F778830CCFBEC00052AE9 /* OCRService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OCRService.swift; sourceTree = "<group>"; };
 		C11F778A30CD002500052AE9 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		C14076F230E83D9400ECE9D3 /* BulkDeleteSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkDeleteSheet.swift; sourceTree = "<group>"; };
 		C1507B8830E4EB860009B6C8 /* PromptChipsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptChipsView.swift; sourceTree = "<group>"; };
 		C1507B8A30E4ED780009B6C8 /* AttachmentsBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentsBarView.swift; sourceTree = "<group>"; };
 		C1507B8C30E4EEF30009B6C8 /* ChatStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStatusView.swift; sourceTree = "<group>"; };
@@ -358,6 +360,7 @@
 		0ADB95E02C5D33DD00EB0C60 /* Sidebar */ = {
 			isa = PBXGroup;
 			children = (
+				C14076F230E83D9400ECE9D3 /* BulkDeleteSheet.swift */,
 				0ADB95E12C5D345100EB0C60 /* SidebarView.swift */,
 				0ADB95E32C5D34B200EB0C60 /* SidebarListItemView.swift */,
 				0ADB95E52C5D3BAD00EB0C60 /* SidebarToolbarContent.swift */,
@@ -563,6 +566,7 @@
 				C175B51330D03374004674D3 /* PromptsSettingsView.swift in Sources */,
 				0ADB95EF2C5D42FF00EB0C60 /* AssistantMessageView.swift in Sources */,
 				0A6E85302C5EB5F90030A4AA /* UpdateSystemPromptSheet.swift in Sources */,
+				C14076F330E83D9800ECE9D3 /* BulkDeleteSheet.swift in Sources */,
 				0A6E85152C5E98620030A4AA /* Message.swift in Sources */,
 				0A6E85162C5E98620030A4AA /* Chat.swift in Sources */,
 				0A6E85262C5E98B20030A4AA /* SettingsView.swift in Sources */,
