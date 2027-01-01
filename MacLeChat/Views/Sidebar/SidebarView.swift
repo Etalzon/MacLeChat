@@ -19,6 +19,8 @@ struct SidebarView: View {
     @State private var newTagColorHex: String = TagDefinition.defaultColors.first ?? "#FF3B30"
     @State private var isGalleryPresented: Bool = false
     @State private var exportError: String?
+    // Volet des conversations, conservé entre deux lancements
+    @AppStorage("isConversationsExpanded") private var isConversationsExpanded = true
     
     enum ExportFormat: String {
         case markdown = "md"
@@ -54,8 +56,9 @@ struct SidebarView: View {
     
     private var previousDaysChats: [Chat] {
         let calendar = Calendar.current
-        let twoDaysAgo = calendar.date(byAdding: .day, value: -2, to: Date()) ?? Date()
-        return chatViewModel.chats.filter { $0.folderName == nil && $0.modifiedAt < calendar.startOfDay(for: twoDaysAgo) && matchesSearch($0) }.sorted { $0.modifiedAt > $1.modifiedAt }
+        // Tout ce qui précède hier, avant-hier compris
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+        return chatViewModel.chats.filter { $0.folderName == nil && $0.modifiedAt < calendar.startOfDay(for: yesterday) && matchesSearch($0) }.sorted { $0.modifiedAt > $1.modifiedAt }
     }
     
     private func folderChats(in folderName: String) -> [Chat] {
@@ -504,16 +507,56 @@ struct SidebarView: View {
                 }
             }
             
-            if !todayChats.isEmpty {
-                Section("Aujourd'hui") { ForEach(todayChats) { chat in chatRow(chat) } }
-            }
-            if !yesterdayChats.isEmpty {
-                Section("Hier") { ForEach(yesterdayChats) { chat in chatRow(chat) } }
-            }
-            if !previousDaysChats.isEmpty {
-                Section("Jours précédents") { ForEach(previousDaysChats) { chat in chatRow(chat) } }
+            // MARK: - Conversations hors dossiers (volet repliable)
+            if unfiledCount > 0 {
+                conversationsHeader
+                
+                if showsConversations {
+                    if !todayChats.isEmpty {
+                        Section("Aujourd'hui") { ForEach(todayChats) { chat in chatRow(chat) } }
+                    }
+                    if !yesterdayChats.isEmpty {
+                        Section("Hier") { ForEach(yesterdayChats) { chat in chatRow(chat) } }
+                    }
+                    if !previousDaysChats.isEmpty {
+                        Section("Jours précédents") { ForEach(previousDaysChats) { chat in chatRow(chat) } }
+                    }
+                }
             }
         }
+    }
+    
+    // Nombre de conversations hors dossiers
+    private var unfiledCount: Int {
+        todayChats.count + yesterdayChats.count + previousDaysChats.count
+    }
+    
+    // Une recherche ou un filtre ouvre toujours le volet
+    private var showsConversations: Bool {
+        isConversationsExpanded || !chatViewModel.searchText.isEmpty || chatViewModel.activeTagFilter != nil
+    }
+    
+    // Ligne cliquable qui ouvre ou ferme le volet
+    private var conversationsHeader: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                isConversationsExpanded.toggle()
+            }
+        } label: {
+            HStack {
+                Image(systemName: "bubble.left.and.bubble.right")
+                Text("Conversations (\(unfiledCount))")
+                    .font(.headline)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .rotationEffect(.degrees(showsConversations ? 90 : 0))
+            }
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Réduire ou afficher les conversations")
     }
     
     private func chatRow(_ chat: Chat) -> some View {
