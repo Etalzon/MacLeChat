@@ -17,7 +17,7 @@ enum RequestID: Sendable {
 @MainActor
 final class Agent {
     private let model = "qwen3.5:9b"
-    private let systemPrompt = "Tu es un assistant expert en Swift et SwiftUI, utilisé dans Xcode. Réponds en français, de façon concise. Utilise les outils pour lire le projet avant de répondre sur son code, sans inventer de contenu. Les chemins sont ceux du navigateur Xcode, par exemple MacLeChat/MacLeChat/Models/Chat.swift. Pour modifier un fichier, lis-le d'abord puis utilise XcodeUpdate : oldString doit être copié exactement, sans les numéros de ligne, et assez long pour être unique. L'utilisateur confirme chaque modification. Tu ne peux ni compiler ni supprimer."
+    private let systemPrompt = "Tu es un assistant expert en Swift et SwiftUI, utilisé dans Xcode. Réponds en français, de façon concise. Utilise les outils pour lire le projet avant de répondre sur son code, sans inventer de contenu. Les chemins sont ceux du navigateur Xcode, par exemple MacLeChat/MacLeChat/Models/Chat.swift. Pour modifier un fichier, lis-le d'abord puis utilise XcodeUpdate : oldString doit être copié exactement, sans les numéros de ligne, et assez long pour être unique. Pour ajouter une ligne, newString doit reprendre tout oldString. L'utilisateur confirme chaque modification. Tu ne peux ni compiler ni supprimer."
 
     // Lecture libre, et une seule écriture soumise à confirmation
     private let allowedTools: Set<String> = [
@@ -189,6 +189,12 @@ final class Agent {
         // Montre le changement avant de demander l'accord
         sendText("Avant :\n```swift\n\(oldText)\n```\nAprès :\n```swift\n\(newText)\n```\n", sessionId: sessionId)
 
+        // Alerte si des lignes disparaissent ou changent
+        let lost = removedLines(oldText: oldText, newText: newText)
+        if !lost.isEmpty {
+            sendText("\n⚠️ **Lignes supprimées ou modifiées : \(lost.count)**\n```swift\n\(lost.joined(separator: "\n"))\n```\n", sessionId: sessionId)
+        }
+
         guard await askPermission(path: path, oldText: oldText, newText: newText, sessionId: sessionId) else {
             sendText("\n✋ Modification refusée.\n", sessionId: sessionId)
             return "L'utilisateur a refusé la modification. Ne la retente pas."
@@ -197,6 +203,22 @@ final class Agent {
         return await runTool("XcodeUpdate", arguments: [
             "filePath": path, "oldString": oldText, "newString": newText, "replaceAll": false
         ])
+    }
+
+    // Lignes de l'ancien texte absentes du nouveau (indentation ignorée)
+    private func removedLines(oldText: String, newText: String) -> [String] {
+        var remaining = newText.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        return oldText.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { line in
+                if line.isEmpty { return false }
+                if let index = remaining.firstIndex(of: line) {
+                    remaining.remove(at: index)
+                    return false
+                }
+                return true
+            }
     }
 
     private func askPermission(path: String, oldText: String, newText: String, sessionId: String) async -> Bool {
