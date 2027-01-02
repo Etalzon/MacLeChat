@@ -28,6 +28,8 @@ final class Agent {
     // Historique de chaque conversation
     private var histories: [String: [[String: String]]] = [:]
     private var currentTask: Task<Void, Never>?
+    // Accès aux outils de Xcode
+    private var xcode: MCPClient?
 
     // MARK: - Lecture des demandes
     func run() async {
@@ -74,6 +76,7 @@ final class Agent {
 
         case "session/new":
             reply(id, ["sessionId": UUID().uuidString])
+            connectTools(params)
 
         case "session/prompt":
             let sessionId = params["sessionId"] as? String ?? ""
@@ -86,6 +89,36 @@ final class Agent {
 
         default:
             send(["id": id.value, "error": ["code": -32601, "message": "Méthode inconnue : \(method)"]])
+        }
+    }
+
+    // MARK: - Outils de Xcode
+    private func connectTools(_ params: [String: Any]) {
+        let servers = params["mcpServers"] as? [[String: Any]] ?? []
+        guard let server = servers.first(where: { $0["name"] as? String == "xcode-tools" }),
+              let command = server["command"] as? String else { return }
+        let arguments = server["args"] as? [String] ?? []
+        var environment: [String: String] = [:]
+        for item in server["env"] as? [[String: String]] ?? [] {
+            if let name = item["name"], let value = item["value"] { environment[name] = value }
+        }
+
+        Task {
+            let report: String
+            do {
+                let client = try MCPClient(command: command, arguments: arguments, environment: environment)
+                let tools = try await client.listTools()
+                xcode = client
+                // Nom de chaque outil et de ses paramètres
+                report = tools.map { tool in
+                    let schema = tool["inputSchema"] as? [String: Any]
+                    let properties = schema?["properties"] as? [String: Any] ?? [:]
+                    return "\(tool["name"] as? String ?? "?") : \(properties.keys.sorted().joined(separator: ", "))"
+                }.joined(separator: "\n")
+            } catch {
+                report = "Erreur : \(error)"
+            }
+            try? report.write(toFile: "/tmp/maclechat-tools.log", atomically: true, encoding: .utf8)
         }
     }
 
