@@ -317,9 +317,8 @@ final class ChatViewModel {
     func summaryMessages(for chat: Chat) -> [OKChatRequestData.Message] {
         var requestMessages = [OKChatRequestData.Message]()
 
-        for msg in chat.messages
-            .filter({ !$0.isHidden })
-            .sorted(by: { $0.createdAt < $1.createdAt }) {
+        // Les résumés précédents, masqués, font partie de la mémoire
+        for msg in chat.messages.sorted(by: { $0.createdAt < $1.createdAt }) {
 
             let contentToSend = msg.fullPrompt ?? msg.prompt
 
@@ -335,8 +334,10 @@ final class ChatViewModel {
         }
 
         let promptResume = """
-        Resume cette conversation en 5 lignes maximum.
-        Inclus : decisions prises, code final, derniere etape faite, prochaine etape.
+        Rédige en français une fiche de reprise de cette conversation, sans inventer.
+        Inclus : le projet et ses objectifs, les consignes que j'ai données, les décisions prises,
+        la liste des fichiers avec leur chemin, la dernière version complète du code de chaque
+        fichier, les erreurs non résolues, la dernière étape faite et la prochaine.
         """
 
         requestMessages.append(
@@ -351,17 +352,20 @@ final class ChatViewModel {
         defer { self.isSummarizing = false }
 
         let requestMessages = summaryMessages(for: chat)
-        let request = OKChatRequestData(
+        var request = OKChatRequestData(
             model: chat.model,
             messages: requestMessages
         )
+        // Même contexte que la conversation, pour ne pas la tronquer
+        let options = OKCompletionOptions(numCtx: chat.numCtx, temperature: 0.2)
+        request.options = options
 
         var summary = ""
 
         do {
             // Résumé via llama-server ou Ollama selon le modèle
             if chat.model == LlamaServerService.modelName {
-                for try await text in LlamaServerService().chat(messages: requestMessages) {
+                for try await text in LlamaServerService().chat(messages: requestMessages, options: options) {
                     summary += text
                 }
             } else {
