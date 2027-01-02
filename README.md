@@ -124,6 +124,15 @@ Par défaut, MacLeChat se connecte à `http://localhost:11434`. Si vous souhaite
 
 ---
 
+## Agent Xcode (ACP)
+
+`MacLeChatAgent` relie `qwen3.5:9b` à l’assistant de code de Xcode : il lit le projet et propose des modifications, que vous acceptez ou refusez. Ollama doit être lancé.
+
+- Compiler : `swift build -c release --package-path Agent`
+- Dans Xcode : Settings › Intelligence › Add an Agent, avec pour commande le chemin complet de `Agent/.build/release/MacLeChatAgent`, sans argument.
+- Après une nouvelle compilation, relancez Xcode.
+- Outils autorisés : lecture du projet et `XcodeUpdate` (avec confirmation). La suppression et l’exécution sont bloquées.
+
 ## 📁 Structure du projet
 
 ```text
@@ -189,6 +198,7 @@ R : Oui, à 100%. Seule la fonction "Recherche Web" (si activée) nécessite une
 - [x] Bouton « Libérer la mémoire » et indicateur de chargement
 - [x] Découpage des grandes vues en composants
 - [x] Réglages de génération automatiques selon le rôle
+- [x] Agent Xcode avec lecture et modification confirmée
 
 ---
 
