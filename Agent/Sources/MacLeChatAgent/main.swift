@@ -17,12 +17,13 @@ enum RequestID: Sendable {
 @MainActor
 final class Agent {
     private let model = "qwen3.5:9b"
-    private let systemPrompt = "Tu es un assistant expert en Swift et SwiftUI, utilisé dans Xcode. Réponds en français, de façon concise. Utilise les outils pour lire le projet avant de répondre sur son code, sans inventer de contenu. Les chemins sont ceux du navigateur Xcode, par exemple MacLeChat/MacLeChat/Models/Chat.swift. Tu ne peux rien modifier ni compiler."
+    private let systemPrompt = "Tu es un assistant expert en Swift et SwiftUI, utilisé dans Xcode. Réponds en français, de façon concise. Utilise les outils pour lire le projet avant de répondre sur son code, sans inventer de contenu. Les chemins sont ceux du navigateur Xcode, par exemple MacLeChat/MacLeChat/Models/Chat.swift. Pour modifier un fichier, lis-le d'abord puis utilise XcodeUpdate : oldString doit être copié exactement, sans les numéros de ligne, et assez long pour être unique. L'utilisateur confirme chaque modification. Tu ne peux ni compiler ni supprimer."
 
-    // Seuls outils autorisés : lecture seule
+    // Lecture libre, et une seule écriture soumise à confirmation
     private let allowedTools: Set<String> = [
         "XcodeLS", "XcodeRead", "XcodeGrep", "XcodeGlob",
-        "XcodeListNavigatorIssues", "XcodeRefreshCodeIssuesInFile", "GetBuildLog"
+        "XcodeListNavigatorIssues", "XcodeRefreshCodeIssuesInFile", "GetBuildLog",
+        "XcodeUpdate"
     ]
 
     // Historique de chaque conversation
@@ -33,6 +34,8 @@ final class Agent {
     // Outils décrits au modèle, et connexion en cours
     private var toolDefinitions: [[String: Any]] = []
     private var toolsTask: Task<Void, Never>?
+    // Confirmations en attente d'une réponse de Xcode
+    private var permissions: [String: CheckedContinuation<Bool, Never>] = [:]
     // Suivi de la connexion aux outils
     private var traceLines: [String] = []
 
@@ -54,16 +57,27 @@ final class Agent {
         for await line in lines {
             handle(line)
         }
+        denyPendingPermissions()
         await currentTask?.value
     }
 
     private func handle(_ line: String) {
-        guard let message = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-              let method = message["method"] as? String else { return }
+        guard let message = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return }
+
+        // Réponse de Xcode à une demande de confirmation
+        guard let method = message["method"] as? String else {
+            if let key = message["id"] as? String, let waiting = permissions.removeValue(forKey: key) {
+                let result = message["result"] as? [String: Any]
+                let outcome = result?["outcome"] as? [String: Any]
+                waiting.resume(returning: outcome?["optionId"] as? String == "allow")
+            }
+            return
+        }
 
         // Bouton Stop de Xcode
         if method == "session/cancel" {
             currentTask?.cancel()
+            denyPendingPermissions()
             return
         }
 
@@ -134,7 +148,7 @@ final class Agent {
                         "parameters": tool["inputSchema"] as? [String: Any] ?? [:]
                     ] as [String: Any]]
                 }
-                trace("4. \(toolDefinitions.count) outils de lecture autorisés")
+                trace("4. \(toolDefinitions.count) outils autorisés")
             } catch {
                 trace("Erreur : \(error)")
             }
@@ -165,6 +179,60 @@ final class Agent {
         return text.count > 12_000 ? String(text.prefix(12_000)) + "\n[résultat tronqué]" : text
     }
 
+    // MARK: - Modification avec confirmation
+    private func runUpdate(_ arguments: [String: Any], sessionId: String) async -> String {
+        guard let path = arguments["filePath"] as? String,
+              let oldText = arguments["oldString"] as? String, !oldText.isEmpty,
+              let newText = arguments["newString"] as? String else {
+            return "Paramètres manquants : filePath, oldString, newString."
+        }
+        // Montre le changement avant de demander l'accord
+        sendText("Avant :\n```swift\n\(oldText)\n```\nAprès :\n```swift\n\(newText)\n```\n", sessionId: sessionId)
+
+        guard await askPermission(path: path, oldText: oldText, newText: newText, sessionId: sessionId) else {
+            sendText("\n✋ Modification refusée.\n", sessionId: sessionId)
+            return "L'utilisateur a refusé la modification. Ne la retente pas."
+        }
+        // Un seul remplacement, jamais tout le fichier d'un coup
+        return await runTool("XcodeUpdate", arguments: [
+            "filePath": path, "oldString": oldText, "newString": newText, "replaceAll": false
+        ])
+    }
+
+    private func askPermission(path: String, oldText: String, newText: String, sessionId: String) async -> Bool {
+        if Task.isCancelled { return false }
+        let key = "permission-\(UUID().uuidString)"
+
+        return await withCheckedContinuation { continuation in
+            permissions[key] = continuation
+            send([
+                "id": key,
+                "method": "session/request_permission",
+                "params": [
+                    "sessionId": sessionId,
+                    "toolCall": [
+                        "toolCallId": key,
+                        "title": "Modifier \(path)",
+                        "kind": "edit",
+                        "status": "pending",
+                        "content": [["type": "diff", "path": path, "oldText": oldText, "newText": newText]]
+                    ] as [String: Any],
+                    "options": [
+                        ["optionId": "allow", "name": "Autoriser", "kind": "allow_once"],
+                        ["optionId": "reject", "name": "Refuser", "kind": "reject_once"]
+                    ]
+                ] as [String: Any]
+            ])
+        }
+    }
+
+    // Stop ou fermeture : tout est refusé
+    private func denyPendingPermissions() {
+        let waiting = permissions.values
+        permissions = [:]
+        waiting.forEach { $0.resume(returning: false) }
+    }
+
     // MARK: - Réponse du modèle
     private func answer(_ id: RequestID, sessionId: String, question: String) async {
         await toolsTask?.value
@@ -187,7 +255,9 @@ final class Agent {
                     let arguments = function["arguments"] as? [String: Any] ?? [:]
                     let target = arguments["filePath"] as? String ?? arguments["path"] as? String ?? ""
                     sendText("\n\n› \(name) \(target)\n\n", sessionId: sessionId)
-                    let result = await runTool(name, arguments: arguments)
+                    let result = name == "XcodeUpdate"
+                        ? await runUpdate(arguments, sessionId: sessionId)
+                        : await runTool(name, arguments: arguments)
                     messages.append(["role": "tool", "tool_name": name, "content": result])
                 }
                 if Task.isCancelled { break }
